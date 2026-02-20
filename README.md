@@ -15,7 +15,6 @@ Vault Kicks is an online shopping platform designed for buying and selling authe
 * **Order & Shipment Processing:** Manage the lifecycle of an order from payment to delivery.
 
 ## 🛠️ Tech Stack
-*(Pulihi ni base sa inyong gigamit nga programming language/framework)*
 * **Frontend:** React.js / HTML & CSS
 * **Backend:** Node.js / Python / PHP
 * **Database:** MySQL / PostgreSQL / MongoDB
