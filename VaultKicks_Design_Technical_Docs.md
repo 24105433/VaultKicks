@@ -51,7 +51,7 @@ flowchart TB
   end
 
   P1[1. Identity Management<br/>FR-001–006]
-  P2[2. Catalog / Discovery<br/>FR-010–015]
+  P2[2. Catalog / Discovery<br/>FR-010–016]
   P3[3. Reservation / Checkout<br/>FR-020–025]
   P4[4. Mock Payment<br/>FR-030–034]
   P5[5. Order Fulfillment<br/>FR-040–044 + FR-050–055]
@@ -87,7 +87,7 @@ flowchart TB
 | Process | Scope |
 |--------|--------|
 | **1. Identity Management** | Registration, login/logout, profile, addresses, admin RBAC (FR-001–006) |
-| **2. Catalog / Discovery** | Listing, detail, search/filter/sort, size stock, authenticity badge (FR-010–015) |
+| **2. Catalog / Discovery** | Listing, detail, search/filter/sort, size stock, authenticity badge (FR-010–015); **FR-016** Vault Kicks logo on all pages (client-wide layout/branding) |
 | **3. Reservation / Checkout** | Cart, totals, atomic validation, temporary locks, timeout, release (FR-020–025) |
 | **4. Mock Payment** | Simulated lifecycle, states, receipt, admin/test overrides (FR-030–034) |
 | **5. Order Fulfillment** | Order history/status, cancellation, shipping metadata, audit; admin inventory & verification (FR-040–044, FR-050–055) |
@@ -558,10 +558,11 @@ classDiagram
 | Artifact | Requirements coverage |
 |----------|------------------------|
 | DFD L0 | Actors + external mail/payment channels |
-| DFD L1 | Five process areas + shared data stores |
+| DFD L1 | Five process areas + shared data stores; Process 2 spans FR-010–016 (including **FR-016** logo on all pages) |
 | DFD L2 | FR-020–025, BR-01–BR-03, IC-01–IC-02 |
 | ERD | Data Dictionary §8, relationship map §9 |
-| Architecture | NFR modularization, Spring MVC, MySQL, FR-060, FR-030 |
+| Architecture | NFR modularization, Spring MVC, MySQL, FR-060, FR-030; presentation tier implements **FR-016** (shared layout with Vault Kicks logo) |
+| Client / shared layout | **FR-016** — Vault Kicks logo on every customer and admin page |
 | UML | Encapsulation, BaseEntity, PaymentProvider, key service methods |
 
 ---

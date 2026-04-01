@@ -19,6 +19,7 @@
 - **FR-013 (Filter/Sort):** The system shall allow filtering by brand, size, price range, and availability; sorting by price/newness.
 - **FR-014 (Size-Level Stock):** The system shall display stock availability per size variant.
 - **FR-015 (Authenticity Badge Visibility):** Only products marked as verified by admin shall display the `Authentic Verified` indicator.
+- **FR-016 (Brand Logo on All Pages):** The Vault Kicks logo shall be displayed on every page of the customer-facing and admin-facing web application for consistent branding.
 
 #### 1.3 Cart, Checkout, and Overselling Protection
 - **FR-020 (Cart Add/Update/Remove):** Customers shall be able to add, update quantity, and remove items from cart.
