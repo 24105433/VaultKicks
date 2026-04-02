@@ -1,0 +1,362 @@
+# Vault Kicks — UML Models (Mermaid)
+
+**Sources of truth:** `IEEE_SRS_VaultKicks_V1.md`, `Requirements.md` (Data Dictionary §8, UC-03, BR/IC)  
+**Purpose:** Technical defense — class model, checkout activity model, and state models for `Order` and `InventoryReservation`.
+
+---
+
+## 1. Class model (refined class diagram)
+
+### 1.1 Technical narrative
+
+This diagram maps **all fifteen core entities** from the Data Dictionary to a **domain-oriented class model**. **`BaseEntity`** factors **`id`**, **`createdAt`**, and **`updatedAt`** (inheritance). **Associations** mirror the ERD: users own addresses and carts; **aggregation** models carts composed of **`CartItem`** lines referencing **`SizeVariant`**; orders **aggregate** **`OrderItem`** snapshots and link to a single **`Shipment`**. **`PaymentProvider`** is an **abstraction**; **`MockPaymentProvider`** implements mock lifecycle (FR-030–034, NFR-MNT-002). **`CheckoutService`** and **`ReservationService`** coordinate **`reserveStock()`**, **`processMockPayment()`**, and reservation lifecycle per UC-03 and IC-01–IC-02.
+
+Public methods are representative **application-layer** operations; attributes follow **private** encapsulation with accessors implied.
+
+### 1.2 Mermaid — class diagram
+
+```mermaid
+classDiagram
+  direction TB
+
+  class BaseEntity {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    +getId() UUID
+    +getCreatedAt() Instant
+    +getUpdatedAt() Instant
+  }
+
+  class User {
+    -String email
+    -String passwordHash
+    -UserRole role
+    -String firstName
+    -String lastName
+    -String phoneNumber
+    -boolean active
+    +register() void
+    +authenticate() SessionToken
+    +hasRole(UserRole r) boolean
+  }
+
+  class ShippingAddress {
+    -String recipientName
+    -String phoneNumber
+    -String line1
+    -String line2
+    -String city
+    -String province
+    -String postalCode
+    -String country
+    -boolean isDefault
+    +validate() boolean
+    +markDefault() void
+  }
+
+  class Product {
+    -String sku
+    -String brand
+    -String model
+    -String colorway
+    -ProductCondition condition
+    -String description
+    -BigDecimal basePrice
+    -VerificationStatus verificationStatus
+    -boolean active
+    +isPurchasable() boolean
+  }
+
+  class ProductImage {
+    -String imageUrl
+    -int sortOrder
+    +getDisplayUrl() String
+  }
+
+  class SizeVariant {
+    -String sizeLabel
+    -int stockOnHand
+    -BigDecimal priceOverride
+    -boolean available
+    +getEffectivePrice() BigDecimal
+    +hasAvailableStock(int qty) boolean
+  }
+
+  class AuthenticityReview {
+    -VerificationDecision decision
+    -String notes
+    -Instant reviewedAt
+    +recordDecision() void
+  }
+
+  class Cart {
+    +getOrCreateForUser(UUID userId) Cart
+    +clear() void
+  }
+
+  class CartItem {
+    -int quantity
+    -BigDecimal unitPriceSnapshot
+    +updateQuantity(int q) void
+    +lineSubtotal() BigDecimal
+  }
+
+  class InventoryReservation {
+    -int reservedQty
+    -ReservationStatus status
+    -Instant expiresAt
+    +isActive() boolean
+    +release() void
+    +markConsumed() void
+    +markExpired() void
+  }
+
+  class Order {
+    -String orderNumber
+    -OrderStatus status
+    -BigDecimal subtotalAmount
+    -BigDecimal shippingFee
+    -BigDecimal discountAmount
+    -BigDecimal totalAmount
+    -PaymentStatus paymentStatus
+    +calculateTotals() void
+    +transitionTo(OrderStatus next) void
+    +canCancel() boolean
+  }
+
+  class OrderItem {
+    -int quantity
+    -BigDecimal unitPrice
+    -BigDecimal lineTotal
+    +immutableSnapshot() void
+  }
+
+  class PaymentTransaction {
+    -String provider
+    -String mockReference
+    -PaymentTxnStatus status
+    -BigDecimal amount
+    -Instant requestedAt
+    -Instant resolvedAt
+    -String failureReason
+    +resolveTerminalStatus() void
+  }
+
+  class Shipment {
+    -String courierName
+    -String trackingNumber
+    -Instant shippedAt
+    -Instant deliveredAt
+    +recordDispatch() void
+  }
+
+  class NotificationLog {
+    -NotificationChannel channel
+    -TemplateCode templateCode
+    -String recipient
+    -String subject
+    -NotificationSendStatus sendStatus
+    -int attemptCount
+    -String lastError
+    -Instant sentAt
+    +enqueueRetry() void
+  }
+
+  class AuditLog {
+    -String action
+    -String entityType
+    -UUID entityId
+    -JsonNode beforeState
+    -JsonNode afterState
+    +append() void
+  }
+
+  class PaymentProvider {
+    <<interface>>
+    +processMockPayment(PaymentRequest req) PaymentResult
+    +supportsProvider(String id) boolean
+  }
+
+  class MockPaymentProvider {
+    -String defaultProviderId
+    +processMockPayment(PaymentRequest req) PaymentResult
+    +forceOutcomeForDemo(UUID orderId, PaymentTxnStatus s) void
+  }
+
+  class ReservationService {
+    -InventoryReservationRepository resRepo
+    -SizeVariantRepository variantRepo
+    +reserveStock(UUID userId, List lines, Duration ttl) ReservationBatch
+    +releaseReservation(UUID reservationId) void
+    +expireDueReservations() int
+  }
+
+  class OrderService {
+    +createPendingOrder(UUID userId, CheckoutCommand cmd) Order
+    +confirmPaidAndFulfill(UUID orderId) void
+    +cancelOrFail(UUID orderId) void
+  }
+
+  class CheckoutService {
+    -ReservationService reservationService
+    -PaymentProvider paymentProvider
+    -OrderService orderService
+    +checkout(UUID userId, CheckoutCommand cmd) CheckoutResult
+  }
+
+  CheckoutService --> OrderService
+
+  BaseEntity <|-- User
+  BaseEntity <|-- ShippingAddress
+  BaseEntity <|-- Product
+  BaseEntity <|-- ProductImage
+  BaseEntity <|-- SizeVariant
+  BaseEntity <|-- AuthenticityReview
+  BaseEntity <|-- Cart
+  BaseEntity <|-- CartItem
+  BaseEntity <|-- InventoryReservation
+  BaseEntity <|-- Order
+  BaseEntity <|-- OrderItem
+  BaseEntity <|-- PaymentTransaction
+  BaseEntity <|-- Shipment
+  BaseEntity <|-- NotificationLog
+  BaseEntity <|-- AuditLog
+
+  PaymentProvider <|.. MockPaymentProvider : realization
+  CheckoutService --> PaymentProvider : dependency
+  CheckoutService --> ReservationService
+  User "1" o-- "*" ShippingAddress : owns
+  User "1" *-- "1" Cart : owns
+  Cart o-- "*" CartItem : aggregates
+  CartItem "*" --> "1" SizeVariant : references
+  Product "1" *-- "*" ProductImage : aggregates
+  Product "1" *-- "*" SizeVariant : aggregates
+  Product "1" *-- "*" AuthenticityReview : aggregates
+  User "1" --> "*" AuthenticityReview : reviews
+  User "1" o-- "*" Order : places
+  Order "*" --> "1" ShippingAddress : shipsTo
+  Order "1" *-- "*" OrderItem : aggregates
+  OrderItem "*" --> "1" Product : snapshot
+  OrderItem "*" --> "1" SizeVariant : snapshot
+  Order "1" o-- "*" PaymentTransaction : logs
+  Order "1" *-- "1" Shipment : aggregates
+  SizeVariant "1" <-- "*" InventoryReservation : locks
+  User "1" <-- "*" InventoryReservation : holds
+  Order "1" o-- "0..*" InventoryReservation : optionalLink
+  User "1" o-- "*" NotificationLog : receives
+  Order "1" o-- "*" NotificationLog : relates
+  User "1" o-- "*" AuditLog : actor
+```
+
+---
+
+## 2. Activity model — checkout with temporary reservation (UC-03)
+
+### 2.1 Technical narrative
+
+This **activity-oriented workflow** implements **UC-03** and aligns with **SF-01**. The customer **Proceed to Checkout** triggers **line-level stock validation** and a **decision** on availability (**BR-01**, **IC-03**). On success, a **transactional reservation** runs (**FR-022**, **FR-024**, **IC-01**). An **`Order`** in **`PENDING_PAYMENT`** is created before **mock payment** (**FR-032**). The **mock outcome** branches **`SUCCESS`**, **`FAILED`**, and **`PENDING`/timeout** (reservation TTL per **FR-023**, **IC-02**). On **`SUCCESS`**, stock is finalized and the order moves toward **paid** fulfillment; **order confirmation**, **audit**, and **order confirmation email** are shown as **parallel** activities (email is **async** per **FR-065** / **BR-06** — business commit is not rolled back if mail fails). **`FAILED`** or **timeout** releases the reservation (**FR-025**) and cancels or leaves the order unconfirmed per policy.
+
+### 2.2 Mermaid — activity diagram (flowchart)
+
+```mermaid
+flowchart TB
+  Start([Customer: Proceed to Checkout]) --> ValidateCart[Validate cart lines and product eligibility]
+  ValidateCart --> StockGate{All lines have sufficient<br/>available stock?}
+
+  StockGate -->|No| Block[Block checkout with message]
+  Block --> EndFail([End: checkout not started])
+
+  StockGate -->|Yes| TxReserve["Transactional: atomic stock check<br/>+ create ACTIVE reservations + TTL"]
+  TxReserve --> ReserveOK{Reservation<br/>committed?}
+
+  ReserveOK -->|No| Block
+
+  ReserveOK -->|Yes| CreateOrder[Create Order + lines<br/>status PENDING_PAYMENT]
+  CreateOrder --> MockPay[Initiate mock payment<br/>status PENDING]
+
+  MockPay --> PayDecision{Mock payment outcome?}
+
+  PayDecision -->|SUCCESS| CommitStock[Finalize stock deduction<br/>set order PAID / payment SUCCESS]
+  CommitStock --> Fork{Parallel post-success work}
+
+  Fork --> PathA[Persist order confirmation / receipt]
+  Fork --> PathB[Append audit log entry]
+  Fork --> PathC[Queue order confirmation email async]
+
+  PathA --> Join([Join])
+  PathB --> Join
+  PathC --> Join
+
+  Join --> EndOk([End: checkout success])
+
+  PayDecision -->|FAILED| ReleaseFail[Release reservations<br/>FR-025]
+  ReleaseFail --> OrderFail[Mark order unconfirmed / cancelled<br/>per FR-032]
+  OrderFail --> EndPayFail([End: payment failed])
+
+  PayDecision -->|PENDING then timeout| Expire[Reservation TTL expires<br/>FR-023 / IC-02]
+  Expire --> ReleaseTO[Release reservations EXPIRED/RELEASED]
+  ReleaseTO --> CancelOrder[Auto-cancel order<br/>UC-03 A3]
+  CancelOrder --> EndTO([End: timeout / pending expired])
+```
+
+---
+
+## 3. State transition models
+
+### 3.1 Order entity — technical narrative
+
+**`Order.status`** follows **FR-041** and **FR-042**. **`PENDING_PAYMENT`** transitions to **`PAID`** only when mock payment succeeds (**BR-04**, **IC-04**). **`CANCELLED`** is reachable from **`PENDING_PAYMENT`** (failure, timeout, user cancel) and from **`PAID`** / **`PACKED`** only **before shipment** (**BR-05**, **IC-05**). **`SHIPPED`** and **`DELIVERED`** do **not** transition to **`CANCELLED`** in this model. Fulfillment progresses **`PAID` → `PACKED` → `SHIPPED` → `DELIVERED`** (admin/system actions per FR-043).
+
+### 3.2 Mermaid — state diagram (`Order`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING_PAYMENT : Create order after reservation
+
+  PENDING_PAYMENT --> PAID : Mock payment SUCCESS
+  PENDING_PAYMENT --> CANCELLED : User cancel / payment FAILED / timeout / release
+
+  PAID --> PACKED : Admin fulfillment
+  PACKED --> SHIPPED : Dispatch FR-043
+
+  SHIPPED --> DELIVERED : Confirm delivery
+
+  PAID --> CANCELLED : Customer cancel before ship FR-042
+  PACKED --> CANCELLED : Cancel before ship
+
+  note right of PENDING_PAYMENT
+    payment_status must align with IC-04
+  end note
+```
+
+### 3.3 InventoryReservation entity — technical narrative
+
+**`InventoryReservation.status`** starts **`ACTIVE`** when the lock is placed (**FR-022**). From **`ACTIVE`**, exactly one terminal path applies: **`CONSUMED`** when payment succeeds and stock is committed; **`RELEASED`** on cancel, mock **`FAILED`**, or explicit release (**FR-025**); **`EXPIRED`** when **`expires_at`** passes without completion (**FR-023**, **IC-02**). Terminal states do not transition further in the baseline model.
+
+### 3.4 Mermaid — state diagram (`InventoryReservation`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE : Checkout reserves stock
+
+  ACTIVE --> CONSUMED : Payment SUCCESS<br/>stock committed
+  ACTIVE --> RELEASED : Cancel / FAILED /<br/>manual release FR-025
+  ACTIVE --> EXPIRED : now greater than expires_at IC-02
+
+  CONSUMED --> [*]
+  RELEASED --> [*]
+  EXPIRED --> [*]
+```
+
+---
+
+## 4. Rendering notes
+
+- **GitHub / VS Code:** Native Mermaid preview supports `classDiagram`, `flowchart`, and `stateDiagram-v2`.
+- **Class diagram size:** If the renderer clips, split **entities** vs **services** into two diagrams while keeping the same relationships in the narrative.
+- **Traceability:** Class names align with Data Dictionary tables **`users`** → `User`, **`shipping_addresses`** → `ShippingAddress`, etc.
+
+---
+
+*Vault Kicks — UML models v1 — aligned with SRS and Requirements §8.*
