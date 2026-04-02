@@ -567,4 +567,4 @@ classDiagram
 
 ---
 
-*Generated for Vault Kicks design defense. Diagrams use [Mermaid](https://mermaid.js.org/) for rendering in GitHub, VS Code, and compatible Markdown previewers.*
+*Diagrams use [Mermaid](https://mermaid.js.org/) for rendering in GitHub, VS Code, and compatible Markdown previewers.*
