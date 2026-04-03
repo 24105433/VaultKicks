@@ -158,6 +158,8 @@ flowchart TB
 
 Mermaid `erDiagram` with PK/FK and cardinality. **M:N** between **orders** and **size_variants** is resolved through **order_items** (and cart flow uses **cart_items** similarly).
 
+**`products` table (metadata):** The entity below lists **`string brand`**, **`string model`**, and **`string colorway`** explicitly (with `sku`, `condition`, `description`, `base_price`, `verification_status`, `is_active`, timestamps), matching Data Dictionary **§8.3** and **FR-011** / **FR-013** (detail and discovery).
+
 **Cardinality reference**
 
 | Relationship | Cardinality |
@@ -471,6 +473,9 @@ classDiagram
 
   class Product {
     -String sku
+    -String brand
+    -String model
+    -String colorway
     -VerificationStatus verificationStatus
     +getVerificationStatus() VerificationStatus
   }
@@ -550,6 +555,7 @@ classDiagram
 - **Inheritance:** `BaseEntity` centralizes `id`, `created_at`, `updated_at` for consistent auditing (aligned with §8 fields).
 - **Abstraction:** `PaymentProvider` allows swapping **MockPaymentService** for a real gateway later (NFR-MNT-002).
 - **Methods:** `reserveStock()` maps to FR-022/FR-024; `processMockPayment()` to FR-030–032; `verifyAuthenticity()` to FR-053–054 and admin verification flow.
+- **`Product` metadata:** Private fields **`brand`**, **`model`**, and **`colorway`** align with **FR-011** (full product metadata on detail) and catalog discovery in **FR-013**.
 
 ---
 
@@ -563,7 +569,7 @@ classDiagram
 | ERD | Data Dictionary §8, relationship map §9 |
 | Architecture | NFR modularization, Spring MVC, MySQL, FR-060, FR-030; presentation tier implements **FR-016** (shared layout with Vault Kicks logo) |
 | Client / shared layout | **FR-016** — Vault Kicks logo on every customer and admin page |
-| UML | Encapsulation, BaseEntity, PaymentProvider, key service methods |
+| UML | Encapsulation, BaseEntity, PaymentProvider, key service methods; **`Product`** now fully maps to **FR-011** by including product metadata (**brand**, **model**, **colorway**) with verification state |
 
 ---
 
