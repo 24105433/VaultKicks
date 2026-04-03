@@ -164,7 +164,8 @@ Mermaid `erDiagram` with PK/FK and cardinality. **M:N** between **orders** and *
 
 | Relationship | Cardinality |
 |--------------|-------------|
-| users → shipping_addresses | 1 : N |
+| users → addresses | 1 : N (FR-005: multiple shipping addresses per user) |
+| orders → addresses | N : 1 (each order references one ship-to **Address** row) |
 | users → carts | 1 : 1 |
 | carts → cart_items | 1 : N |
 | products → size_variants | 1 : N |
@@ -190,17 +191,17 @@ erDiagram
     timestamp updated_at
   }
 
-  shipping_addresses {
+  addresses {
     uuid id PK
     uuid user_id FK
+    string label
     string recipient_name
     string phone_number
-    string line1
-    string line2
+    string street_address
+    string barangay
     string city
     string province
-    string postal_code
-    string country
+    string zip_code
     boolean is_default
     timestamp created_at
     timestamp updated_at
@@ -282,7 +283,7 @@ erDiagram
     uuid id PK
     string order_number UK
     uuid user_id FK
-    uuid shipping_address_id FK
+    uuid address_id FK
     enum status
     decimal subtotal_amount
     decimal shipping_fee
@@ -356,7 +357,7 @@ erDiagram
     timestamp created_at
   }
 
-  users ||--o{ shipping_addresses : "1 N"
+  users ||--o{ addresses : "1 N"
   users ||--|| carts : "1 1"
   carts ||--o{ cart_items : "1 N"
   cart_items }o--|| size_variants : "N 1"
@@ -365,7 +366,7 @@ erDiagram
   products ||--o{ authenticity_reviews : "1 N"
   users ||--o{ authenticity_reviews : "admin 1 N"
   users ||--o{ orders : "1 N"
-  shipping_addresses ||--o{ orders : "1 N"
+  addresses ||--o{ orders : "1 N"
   orders ||--o{ order_items : "1 N"
   products ||--o{ order_items : "1 N"
   size_variants ||--o{ order_items : "1 N"
@@ -383,19 +384,40 @@ erDiagram
 
 | Child entity | Foreign key(s) |
 |--------------|----------------|
-| shipping_addresses | user_id → users.id |
+| addresses | user_id → users.id |
 | carts | user_id → users.id |
 | cart_items | cart_id → carts.id; size_variant_id → size_variants.id |
 | product_images | product_id → products.id |
 | size_variants | product_id → products.id |
 | authenticity_reviews | product_id → products.id; reviewed_by → users.id |
 | inventory_reservations | size_variant_id → size_variants.id; user_id → users.id; order_id → orders.id (nullable) |
-| orders | user_id → users.id; shipping_address_id → shipping_addresses.id |
+| orders | user_id → users.id; address_id → addresses.id |
 | order_items | order_id → orders.id; product_id → products.id; size_variant_id → size_variants.id |
 | payment_transactions | order_id → orders.id |
 | shipments | order_id → orders.id |
 | notification_logs | user_id → users.id; order_id → orders.id (nullable) |
 | audit_logs | actor_user_id → users.id (nullable) |
+
+### Data Dictionary — `addresses` table
+
+This table persists **saved shipping locations** for a **Vault Kicks** account. It aligns with the UML **`Address`** class (`VaultKicks_UML_Models.md`) and **FR-005** (multiple addresses per customer). **`orders.address_id`** points to the **specific** address used for that purchase (shipping details are not inferred only from the user).
+
+| Field | Type / constraint | Purpose |
+|--------|-------------------|--------|
+| `id` | PK, UUID | Row identifier |
+| `user_id` | FK → `users.id`, not null | Owner (**1:N** user to addresses) |
+| `label` | string, not null | Friendly name (e.g. `Home`, `Office`) |
+| `recipient_name` | string, not null | Consignee |
+| `phone_number` | string, not null | Contact at delivery |
+| `street_address` | string, not null | Street / building line |
+| `barangay` | string, not null | Barangay (local admin) |
+| `city` | string, not null | City |
+| `province` | string, not null | Province |
+| `zip_code` | string, not null | Postal / ZIP code |
+| `is_default` | boolean, default false | Default address for checkout (at most one per user) |
+| `created_at`, `updated_at` | timestamp | Audit |
+
+**Implementation note:** The baseline SRS `Requirements.md` §8.2 uses the name `shipping_addresses` with `line1`/`line2`/`country`; this design document’s **`addresses`** schema is the **canonical technical view** for UML and new migrations. Teams may map legacy `shipping_addresses` columns to `street_address` / `barangay` / `zip_code` via migration or a one-time data transform.
 
 ---
 
@@ -446,7 +468,7 @@ flowchart TB
 
 ## 4. Object-Oriented Design (UML Class Diagram)
 
-Encapsulation (private fields + accessors), **BaseEntity** for audit timestamps, **PaymentProvider** abstraction for mock payment, and domain methods aligned with checkout and authenticity (FR-053–054).
+Encapsulation (private fields + accessors), **BaseEntity** for audit timestamps, **PaymentProvider** abstraction for mock payment, and domain methods aligned with checkout and authenticity (FR-053–054). This diagram is **synchronized** with `VaultKicks_UML_Models.md`: **`User` 1:N `Address`**, **`Order` → `Address`** for ship-to details, and full **`Product`** metadata (**brand**, **model**, **colorway**).
 
 ```mermaid
 classDiagram
@@ -471,13 +493,31 @@ classDiagram
     +setEmail(String) void
   }
 
+  class Address {
+    -String label
+    -String recipientName
+    -String phoneNumber
+    -String streetAddress
+    -String barangay
+    -String city
+    -String province
+    -String zipCode
+    -boolean isDefault
+    +validate() boolean
+    +markDefault() void
+  }
+
   class Product {
     -String sku
     -String brand
     -String model
     -String colorway
+    -ProductCondition condition
+    -String description
+    -BigDecimal basePrice
     -VerificationStatus verificationStatus
-    +getVerificationStatus() VerificationStatus
+    -boolean active
+    +isPurchasable() boolean
   }
 
   class SizeVariant {
@@ -494,16 +534,27 @@ classDiagram
   }
 
   class Order {
+    -String orderNumber
     -OrderStatus status
+    -BigDecimal subtotalAmount
+    -BigDecimal shippingFee
+    -BigDecimal discountAmount
     -BigDecimal totalAmount
+    -PaymentStatus paymentStatus
     +getStatus() OrderStatus
+    +calculateTotals() void
   }
 
   class CheckoutService {
     -ReservationService reservationService
     -OrderService orderService
     -PaymentProvider paymentProvider
-    +checkout(UUID userId, UUID shippingAddressId) CheckoutResult
+    +checkout(UUID userId, UUID addressId) CheckoutResult
+  }
+
+  class OrderService {
+    +createPendingOrder(UUID userId, UUID addressId, CheckoutCommand cmd) Order
+    +confirmPaidAndFulfill(UUID orderId) void
   }
 
   class ReservationService {
@@ -535,12 +586,18 @@ classDiagram
   }
 
   BaseEntity <|-- User
+  BaseEntity <|-- Address
   BaseEntity <|-- Product
   BaseEntity <|-- SizeVariant
   BaseEntity <|-- InventoryReservation
   BaseEntity <|-- Order
 
+  User "1" o-- "*" Address : owns
+  User "1" o-- "*" Order : places
+  Order "*" --> "1" Address : shipsTo
+
   CheckoutService --> ReservationService : uses
+  CheckoutService --> OrderService : uses
   CheckoutService --> PaymentProvider : uses
   PaymentProvider <|.. MockPaymentService : implements
   AuthenticityService --> Product : updates
@@ -553,9 +610,10 @@ classDiagram
 
 - **Encapsulation:** Entity fields are private; persistence and business rules stay inside aggregates/services as appropriate for your chosen pattern (anemic entities + rich services vs DDD — diagram shows common Spring style).
 - **Inheritance:** `BaseEntity` centralizes `id`, `created_at`, `updated_at` for consistent auditing (aligned with §8 fields).
+- **`User` and `Address` (FR-005):** A customer maintains **many** saved **`Address`** rows; **`Order`** references **one** **`Address`** for shipping (ERD: `orders.address_id` → `addresses.id`), not the user alone.
 - **Abstraction:** `PaymentProvider` allows swapping **MockPaymentService** for a real gateway later (NFR-MNT-002).
 - **Methods:** `reserveStock()` maps to FR-022/FR-024; `processMockPayment()` to FR-030–032; `verifyAuthenticity()` to FR-053–054 and admin verification flow.
-- **`Product` metadata:** Private fields **`brand`**, **`model`**, and **`colorway`** align with **FR-011** (full product metadata on detail) and catalog discovery in **FR-013**.
+- **`Product` metadata:** Private fields **`brand`**, **`model`**, **`colorway`**, and related attributes align with **FR-011** / **FR-013** and `VaultKicks_UML_Models.md`.
 
 ---
 
@@ -566,10 +624,10 @@ classDiagram
 | DFD L0 | Actors + external mail/payment channels |
 | DFD L1 | Five process areas + shared data stores; Process 2 spans FR-010–016 (including **FR-016** logo on all pages) |
 | DFD L2 | FR-020–025, BR-01–BR-03, IC-01–IC-02 |
-| ERD | Data Dictionary §8, relationship map §9 |
+| ERD | Data Dictionary §8, relationship map §9; **`addresses`** table + `orders.address_id` (see §2 Data Dictionary supplement) |
 | Architecture | NFR modularization, Spring MVC, MySQL, FR-060, FR-030; presentation tier implements **FR-016** (shared layout with Vault Kicks logo) |
 | Client / shared layout | **FR-016** — Vault Kicks logo on every customer and admin page |
-| UML | Encapsulation, BaseEntity, PaymentProvider, key service methods; **`Product`** now fully maps to **FR-011** by including product metadata (**brand**, **model**, **colorway**) with verification state |
+| UML | Encapsulation, BaseEntity, PaymentProvider, key service methods; **`Product`** maps to **FR-011** (**brand**, **model**, **colorway**); **`Address`** + **`User` 1:N** + **`Order` → `Address`** align with **FR-005** and ship-to semantics (synced with `VaultKicks_UML_Models.md`) |
 
 ---
 

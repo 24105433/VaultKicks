@@ -9,13 +9,17 @@
 
 ### 1.1 Technical narrative
 
-This diagram maps **all fifteen core entities** from the Data Dictionary to a **domain-oriented class model**. **`BaseEntity`** factors **`id`**, **`createdAt`**, and **`updatedAt`** (**inheritance** — every entity class, including **`Product`**, extends **`BaseEntity`**). **Associations** mirror the ERD: users own addresses and carts; **aggregation** models carts composed of **`CartItem`** lines referencing **`SizeVariant`**; orders **aggregate** **`OrderItem`** snapshots and link to a single **`Shipment`**. **`Product`** maintains a **one-to-many (1:N)** aggregation to **`SizeVariant`** (one sneaker master record, many size/stock rows). **`PaymentProvider`** is an **abstraction**; **`MockPaymentProvider`** implements mock lifecycle (FR-030–034, NFR-MNT-002). **`CheckoutService`** and **`ReservationService`** coordinate **`reserveStock()`**, **`processMockPayment()`**, and reservation lifecycle per UC-03 and IC-01–IC-02.
+This diagram maps **all fifteen core entities** from the Data Dictionary to a **domain-oriented class model**. **`BaseEntity`** factors **`id`**, **`createdAt`**, and **`updatedAt`** (**inheritance** — every entity class, including **`Product`** and **`Address`**, extends **`BaseEntity`**). **Associations** mirror the ERD: a **`User`** owns **many `Address`** records (**1:N**, **FR-005**); **`Order`** references a **specific `Address`** for shipping (not merely the user), so fulfillment uses the snapshot of ship-to details. **Aggregation** models carts composed of **`CartItem`** lines referencing **`SizeVariant`**; orders **aggregate** **`OrderItem`** snapshots and link to a single **`Shipment`**. **`Product`** maintains a **one-to-many (1:N)** aggregation to **`SizeVariant`**. **`PaymentProvider`** is an **abstraction**; **`MockPaymentProvider`** implements mock lifecycle (FR-030–034, NFR-MNT-002). **`CheckoutService`** and **`ReservationService`** coordinate **`reserveStock()`**, **`processMockPayment()`**, and reservation lifecycle per UC-03 and IC-01–IC-02.
 
 Public methods are representative **application-layer** operations; attributes follow **private** encapsulation with accessors implied.
 
 #### Design notes — `Product` (§8.3, FR-011, FR-013)
 
 The **`Product`** class lists **private** fields that **fully align** with the Data Dictionary: **`sku`**, **`brand`**, **`model`**, **`colorway`**, **`condition`**, **`description`**, **`basePrice`**, **`verificationStatus`**, and **`active`**. The **`colorway`** attribute is **essential** for **FR-011 (Product Details)** — customers must see **brand**, **model**, and **colorway** among the full metadata on the detail view. Together, **`brand`**, **`model`**, and **`colorway`** also support **catalog discovery** under **FR-013** (filtering and keyword behavior can index or match these fields alongside price and availability). **`colorway`** is nullable in storage (§8.3) but remains a first-class attribute in the model for detail pages and search/filter logic.
+
+#### Design notes — `Address` (FR-005, checkout)
+
+The **`Address`** entity (**inherits `BaseEntity`**) models **multiple saved shipping locations** per **`User`** (**1:N**). Fields **`label`**, **`recipientName`**, **`phoneNumber`**, **`streetAddress`**, **`barangay`**, **`city`**, **`province`**, **`zipCode`**, and **`isDefault`** support the **`addresses`** table in `VaultKicks_Design_Technical_Docs.md`. **`Order`** references a **specific `Address`** via association (`shipsTo`) so fulfillment uses the chosen address row, not only the user identity.
 
 ### 1.2 Mermaid — class diagram
 
@@ -45,15 +49,15 @@ classDiagram
     +hasRole(UserRole r) boolean
   }
 
-  class ShippingAddress {
+  class Address {
+    -String label
     -String recipientName
     -String phoneNumber
-    -String line1
-    -String line2
+    -String streetAddress
+    -String barangay
     -String city
     -String province
-    -String postalCode
-    -String country
+    -String zipCode
     -boolean isDefault
     +validate() boolean
     +markDefault() void
@@ -214,7 +218,7 @@ classDiagram
   CheckoutService --> OrderService
 
   BaseEntity <|-- User
-  BaseEntity <|-- ShippingAddress
+  BaseEntity <|-- Address
   BaseEntity <|-- Product
   BaseEntity <|-- ProductImage
   BaseEntity <|-- SizeVariant
@@ -232,7 +236,7 @@ classDiagram
   PaymentProvider <|.. MockPaymentProvider : realization
   CheckoutService --> PaymentProvider : dependency
   CheckoutService --> ReservationService
-  User "1" o-- "*" ShippingAddress : owns
+  User "1" o-- "*" Address : owns
   User "1" *-- "1" Cart : owns
   Cart o-- "*" CartItem : aggregates
   CartItem "*" --> "1" SizeVariant : references
@@ -241,7 +245,7 @@ classDiagram
   Product "1" *-- "*" AuthenticityReview : aggregates
   User "1" --> "*" AuthenticityReview : reviews
   User "1" o-- "*" Order : places
-  Order "*" --> "1" ShippingAddress : shipsTo
+  Order "*" --> "1" Address : shipsTo
   Order "1" *-- "*" OrderItem : aggregates
   OrderItem "*" --> "1" Product : snapshot
   OrderItem "*" --> "1" SizeVariant : snapshot
@@ -363,7 +367,7 @@ stateDiagram-v2
 - **`Product` / §8.3:** The class lists **`brand`**, **`model`**, **`colorway`** (with other fields) and **`BaseEntity`** inheritance; **`Product` → `SizeVariant`** is modeled as **one-to-many** on the diagram edge.
 - **`note for Product`:** Requires a recent Mermaid version; if preview fails, move the note text into §1.1 Design notes only.
 - **Class diagram size:** If the renderer clips, split **entities** vs **services** into two diagrams while keeping the same relationships in the narrative.
-- **Traceability:** Class names align with Data Dictionary tables **`users`** → `User`, **`shipping_addresses`** → `ShippingAddress`, **`products`** → `Product`, etc.
+- **Traceability:** Class names align with the technical **`addresses`** table / **`User`–`Address`–`Order`** associations; **`products`** → `Product`, etc.
 
 ---
 
