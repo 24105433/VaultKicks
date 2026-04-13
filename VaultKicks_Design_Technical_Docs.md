@@ -631,4 +631,22 @@ classDiagram
 
 ---
 
+## 6. Backend scaffold — mapping to DFD Level 2 (checkout)
+
+The Java Spring Boot scaffold under **`backend/`** (`com.vaultkicks`) implements the **Reservation / Checkout** decomposition from **§1.3 Level 2** (`VaultKicks_Design_Technical_Docs.md`) and aligns entities with **`VaultKicks_UML_Models.md`** and the SRS Data Dictionary.
+
+| DFD Level 2 process | Primary code artifacts | FR / notes |
+|---------------------|-------------------------|------------|
+| **P3.1 Manage cart** | `CartService#getOrCreateForUser`, `CartController`, `Cart` / `CartItem` entities | FR-020; US-014 |
+| **P3.2 Compute totals** | `CheckoutService#startCheckout` (subtotal, shipping placeholder, total) | FR-021 |
+| **P3.3 Atomic stock check & place lock** | `StockService#reserveStock`, `SizeVariantRepository#findByIdForUpdate`, per-variant JVM monitors, sum of `ACTIVE` reservations | FR-022, FR-024; IC-01 |
+| **P3.4 Set expiry & link order** | `vaultkicks.reservation.ttl-minutes` → `expiresAt`; `InventoryReservation` linked to `Order` after persist | FR-023; BR-02 |
+| **P3.5 Release** | `StockService#releaseReservation` (call from cancel / mock-fail / scheduler — to be wired) | FR-025 |
+
+**Customer → DB path:** `CheckoutController` (`POST /api/v1/checkout/start`) accepts **userId** + **addressId** (DFD Customer input), delegates to `CheckoutService`, which reads **Dcart** (cart lines), **Dvar** (`SizeVariant` pessimistic lock), **Dres** (reservations), **Dord** (`Order` + `OrderItem` snapshots with `unitPriceSnapshot`).
+
+**Customer DFD (`VaultKicks_DFD_Customer.md`):** Level 1 **4.0 Checkout & Payment** and **3.x Cart** processes are supported by the same services; Level 0 **Payment Gateway** is not yet invoked from this scaffold (next: mock payment controller per FR-030–032).
+
+---
+
 *Diagrams use [Mermaid](https://mermaid.js.org/) for rendering in GitHub, VS Code, and compatible Markdown previewers.*

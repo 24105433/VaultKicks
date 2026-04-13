@@ -35,6 +35,15 @@
 
 ---
 
+## Guest / Unregistered User
+
+| User Story ID | FR mapping | User story | Acceptance criteria (AC) | Story points | Priority |
+|-----------------|------------|------------|--------------------------|--------------|----------|
+| **US-037** | **FR-017** | As a **Guest (unregistered user)**, I want to **browse the sneaker catalog, view product details, and use search and filters without an account**, so that **I can explore Vault Kicks before committing to registration.** | **AC1:** All catalog pages, product detail pages, search, and filter/sort features are fully accessible without login. **AC2:** No login wall, redirect, or error appears when a guest navigates the catalog. **AC3:** Authenticity badge and stock indicators are visible to guests (read-only). | 3 | High |
+| **US-038** | **FR-020a** | As a **Guest**, I want to **be prompted to create an account (or log in) when I try to add an item to the cart**, so that **I understand why I can't add items yet and have a clear path to continue.** | **AC1:** Clicking \"Add to Cart\" as a guest does NOT add the item and does NOT navigate away from the page. **AC2:** A modal or inline prompt appears with the message that an account is required and two CTAs: \"Create an Account\" and \"Log In\". **AC3:** After successful registration or login, the user is returned to the product/catalog page they were on — not the homepage. **AC4:** The prompt is dismissible so the guest can continue browsing without being forced to register. | 5 | High |
+
+---
+
 ## Catalog and discovery
 
 | User Story ID | FR mapping | User story | Acceptance criteria (AC) | Story points | Priority |
@@ -119,6 +128,7 @@
 |----------|----------------|
 | FR-001–006 | US-001–006 |
 | FR-010–016 | US-007–013 |
+| FR-017, FR-020a | US-037–038 |
 | FR-020–025 | US-014–018 |
 | FR-030–034 | US-019–022 |
 | FR-040–044 | US-023–026 |
@@ -133,8 +143,8 @@
 | Sprint theme | User stories (examples) | Rationale |
 |--------------|-------------------------|-----------|
 | **Foundation + identity** | US-001–006 | RBAC, registration, login, profile, addresses, admin guard |
-| **Branding + catalog** | US-007–013 | FR-016 early visibility; discover and trust before cart |
-| **Cart + reservation core** | US-014–018 | Atomic validation, TTL, release — highest technical risk |
+| **Branding + catalog** | US-007–013, US-037 *(guest browse — no auth required)* | FR-016 early visibility; discover and trust before cart |
+| **Cart + reservation core** | US-014–018, US-038 *(add-to-cart auth gate for guests)* | Atomic validation, TTL, release — highest technical risk |
 | **Mock payment + orders** | US-019–026 | End-to-end purchase path and post-purchase visibility |
 | **Admin + email** | US-027–034 | Inventory, verification, notifications |
 | **Support** | US-035–036 | Lower priority stretch for initial sprints |

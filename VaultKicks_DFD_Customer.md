@@ -25,39 +25,66 @@ flowchart LR
 
 ## Part 2 — Level 1: Process decomposition (customer perspective)
 
-Decomposition of the customer-facing bubble into **1.0–4.0** processes and data stores **D1–D3**. Example logic: **4.0 Checkout & Payment** persists to **D3 Orders & Transactions**; browsing uses **D2** (products, **SizeVariant** stock, **colorway** metadata).
+Level 1 breaks the customer view into **four** top-level areas. **1.0 User Authentication** and **3.0 Manage Shopping Cart** are **decomposed** into sub-processes; **2.0** and **4.0** stay single bubbles. Data stores **D1–D3** unchanged; **4.0** still writes **D3** (orders, reservations, payment records).
 
 ```mermaid
 flowchart LR
   C[Customer]
 
-  P1((1.0 User Authentication))
+  subgraph G1["1.0 User Authentication"]
+    direction TB
+    A1((1.1 Register))
+    A2((1.2 Login))
+    A3((1.3 Logout / Session))
+  end
+
   P2((2.0 Browse & Filter Catalog))
-  P3((3.0 Manage Shopping Cart))
+
+  subgraph G3["3.0 Manage Shopping Cart"]
+    direction TB
+    K1((3.1 Add or Update Item))
+    K2((3.2 Remove Item))
+    K3((3.3 View Cart Summary))
+  end
+
   P4((4.0 Checkout & Payment))
 
   D1[(D1: User Accounts)]
   D2[(D2: Product Catalog)]
   D3[(D3: Orders & Transactions)]
-
   PG[Payment Gateway]
 
-  C -->|Credentials, session start| P1
-  P1 <-->|Read / validate account| D1
-  P1 -->|Session token, profile| C
+  C -->|Sign-up data| A1
+  C -->|Login credentials| A2
+  C -->|End session| A3
+  A1 <-->|Create user, role| D1
+  A2 <-->|Validate credentials| D1
+  A3 <-->|Clear session flags| D1
+  A1 -->|Welcome / errors| C
+  A2 -->|Session, profile| C
+  A3 -->|Logged out| C
 
   C -->|Search, filters by brand, colorway, SizeVariant| P2
   P2 <-->|Read Product, SizeVariant, stock| D2
   P2 -->|Listings, detail incl. colorway| C
 
-  C -->|Add / update / remove lines| P3
-  P3 <-->|Resolve SKU, SizeVariant, price snapshot| D2
-  P3 <-->|Cart owner| D1
-  P3 -->|Cart summary| C
+  C -->|SKU, SizeVariant, qty| K1
+  C -->|Line id / SKU| K2
+  C -->|Open cart| K3
+  K1 <-->|Resolve price snapshot, availability| D2
+  K1 <-->|Cart lines for user| D1
+  K2 <-->|Delete line, adjust qty| D1
+  K2 <-->|Release SizeVariant selection| D2
+  K3 <-->|Read cart lines| D1
+  K3 <-->|Labels: brand, model, colorway| D2
+  K1 -->|Updated cart| C
+  K2 -->|Updated cart| C
+  K3 -->|Cart summary| C
 
-  C -->|Checkout, shipping address, pay| P4
-  P4 <-->|Read cart context, catalog snapshots| D2
-  P4 <-->|Persist order, payment, reservation| D3
+  C -->|Checkout, address, pay| P4
+  P4 <-->|Cart + catalog snapshots| D2
+  P4 <-->|User, cart owner| D1
+  P4 <-->|Order, reservation, payment| D3
   P4 <-->|Payment Request / Authorization| PG
   P4 -->|Order Confirmation, Invoice| C
 ```
@@ -66,11 +93,11 @@ flowchart LR
 
 ### Level 1 — reading guide
 
-| Flow | Meaning |
-|------|--------|
-| **Customer ↔ 1.0 ↔ D1** | Registration/login and account data (**FR-002/003**). |
-| **Customer ↔ 2.0 ↔ D2** | Catalog discovery; filters may use **colorway**, brand, and **SizeVariant** availability (**FR-010–015**). |
-| **Customer ↔ 3.0 ↔ D2 / D1** | Cart lines reference **Product** / **SizeVariant** from **D2**; session ties to **D1**. |
-| **Customer ↔ 4.0 ↔ D2 / D3 / Payment Gateway** | Checkout writes **Orders & Transactions** (**D3**); mock/real gateway exchange (**FR-030–034**); confirmation back to **Customer**. |
+| Area | Sub-processes | Data stores / notes |
+|------|----------------|---------------------|
+| **1.0 User Authentication** | **1.1 Register** — new account; **1.2 Login** — session; **1.3 Logout / Session** — end session | **D1 User Accounts** (**FR-002/003**). |
+| **2.0 Browse & Filter Catalog** | *(not decomposed here)* | **D2** — **Product**, **SizeVariant**, **colorway** filters (**FR-010–015**). |
+| **3.0 Manage Shopping Cart** | **3.1 Add or Update Item** — line qty, **SizeVariant**, price snapshot; **3.2 Remove Item** — drop line; **3.3 View Cart Summary** — read cart | **D1** + **D2** (**FR-020**). |
+| **4.0 Checkout & Payment** | *(not decomposed here)* | **D2**, **D1**, **D3**, **Payment Gateway** (**FR-021–025**, **FR-030–034**). |
 
 *Mock Payment Service in the SRS maps to the **Payment Gateway** external entity at this abstraction level.*

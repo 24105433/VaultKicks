@@ -84,6 +84,8 @@ This document consolidates material from the project **Requirements** baseline a
 | **Testers** | Derive test cases, acceptance criteria, and regression scope from functional and non-functional requirements. |
 | **USC Faculty** | Review completeness, feasibility, and alignment with course outcomes (requirements analysis, architecture, quality attributes). |
 
+**Role note:** In addition to authenticated **Customer** and **Admin** roles, the system recognizes an implicit **Guest (Unregistered User)** actor with read-only access to the public catalog and discovery features.
+
 ---
 
 ## 1.4 Definitions
@@ -93,6 +95,7 @@ Terms below support consistent reading of this SRS. **Entity and field definitio
 | Term | Definition |
 |------|------------|
 | **RBAC (Role-Based Access Control)** | Access control model where permissions derive from **roles**. Vault Kicks defines at least **Customer** and **Admin** (FR-001); admin-only modules require an authenticated admin (FR-006). |
+| **Guest / Unregistered User** | A first-time or returning site visitor who has not created a Vault Kicks account or is not currently logged in. Guests may browse the catalog, view product details, search, and filter. They cannot add items to the cart; the system shall prompt them to register or log in when they attempt to do so. |
 | **2MAD (Vault Kicks usage)** | **Two-role model, admin-driven (authenticity)** — shorthand for the combination of **two primary user roles** (Customer, Admin) and **admin-driven authenticity verification** before products become purchasable (FR-053–055; ASSUMP-002). *Note: This acronym is a project glossary convention; it is not a field in the data dictionary.* |
 | **ACID** | **Atomicity, Consistency, Isolation, Durability** — properties expected of transactional operations. Inventory and order operations that affect stock shall be **ACID-compliant** where specified (NFR-DAT-001; NFR-PER-003). |
 | **Mock Payment** | A **simulated** payment subsystem that imitates gateway states and callbacks **without** integrating real payment processors (FR-030–034; ASSUMP-001). |
@@ -127,8 +130,8 @@ Functionality is summarized along **five major process areas** (DFD Level 1 in `
 | # | Process area | Summary |
 |---|----------------|--------|
 | **1** | **Identity Management** | Registration, login/logout, profile, address book, RBAC; FR-001–006. |
-| **2** | **Catalog / Discovery** | Listing, product detail, search, filter/sort, size-level stock, authenticity badge visibility, **Vault Kicks logo on all pages**; FR-010–016. |
-| **3** | **Reservation / Checkout** | Cart, price computation, temporary reservations, timeout, atomic stock validation, release; FR-020–025. |
+| **2** | **Catalog / Discovery** | Listing, product detail, search, filter/sort, size-level stock, authenticity badge visibility, **Vault Kicks logo on all pages**; browsing and discovery are available to **Guest** and **Customer** users without login; FR-010–017. |
+| **3** | **Reservation / Checkout** | Cart, price computation, temporary reservations, timeout, atomic stock validation, release; add-to-cart and checkout require an authenticated **Customer** account, and guests are prompted to register/login before cart actions; FR-020, FR-020a, FR-021–025. |
 | **4** | **Mock Payment** | Simulated gateway, payment states, trigger rules, test overrides, receipt; FR-030–034. |
 | **5** | **Order Fulfillment** | Order history/status, cancellation, shipping metadata, audit; admin inventory, pricing, authenticity dashboard; FR-040–044, FR-050–055, plus email FR-060–065 in integration. |
 
@@ -195,7 +198,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **FR-005** | Customers shall manage **multiple shipping addresses** (address book). |
 | **FR-006** | **Administrative modules** shall be restricted to **authenticated admin** accounts only. |
 
-### 3.2.2 Product catalog and discovery (FR-010–FR-016)
+### 3.2.2 Product catalog and discovery (FR-010–FR-017)
 
 | ID | Requirement |
 |----|-------------|
@@ -206,12 +209,14 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **FR-014** | Display **stock availability per size variant**. |
 | **FR-015** | Only admin-verified products shall show the **`Authentic Verified`** indicator. |
 | **FR-016** | The **Vault Kicks logo** shall be displayed on **every page** of the customer-facing and admin-facing web application. |
+| **FR-017** | The system shall allow unauthenticated (**guest**) users to browse the catalog (FR-010), view product details (FR-011), use search and filters/sort (FR-012, FR-013), and view size-level stock and authenticity indicators (FR-014, FR-015) without requiring account creation or login. |
 
-### 3.2.3 Cart, checkout, and overselling protection (FR-020–FR-025)
+### 3.2.3 Cart, checkout, and overselling protection (FR-020, FR-020a, FR-021–FR-025)
 
 | ID | Requirement |
 |----|-------------|
 | **FR-020** | Customers shall **add**, **update quantity**, and **remove** cart items. |
+| **FR-020a** | When a guest user attempts to add a product to cart, the system shall not add the item, shall show an account-required prompt/modal, shall provide **Create an Account** and **Log In** calls-to-action, and after successful registration/login shall return the user to the product or catalog page they were browsing (not forced to homepage). |
 | **FR-021** | The system shall compute **subtotal**, **shipping fee**, and **grand total** automatically. |
 | **FR-022** | During checkout, place a **temporary reservation lock** on selected size variants. |
 | **FR-023** | Reservation locks shall **expire** after a **configurable** timeout (e.g., 10 minutes) if payment is not completed. |
@@ -260,7 +265,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **FR-064** | Use **reusable templates** with placeholders (name, order ID, status, tracking number). |
 | **FR-065** | Email failures shall be **logged** and **retried asynchronously** without blocking checkout/order workflows. |
 
-*Functional identifiers FR-001 through FR-065 are fully specified above (including **FR-016**).*
+*Functional identifiers FR-001 through FR-065 are fully specified above, with additional catalog/cart gate requirements **FR-017** and **FR-020a**.*
 
 ### 3.2.8 Customer support (FR-070–FR-071)
 
@@ -275,11 +280,24 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 
 ### 3.3.1 Actors
 
+- **Guest (Unregistered User)** — browses the public catalog, views details, search, and filter; prompted to register/login when attempting add-to-cart.  
 - **Customer** — browses catalog, checks out, pays via mock payment, tracks orders.  
 - **Admin** — verifies authenticity, manages inventory, updates shipment status.  
 - **System services** — Mock Payment Service, Email Notification Service, Inventory Reservation Service.
 
-### 3.3.2 Detailed use cases (UC-01 to UC-05)
+### 3.3.2 Detailed use cases (UC-GUEST-01 and UC-01 to UC-05)
+
+#### UC-GUEST-01 Browse as guest
+
+| Field | Description |
+|--------|-------------|
+| **Goal** | Allow unauthenticated visitors to explore Vault Kicks before account creation. |
+| **Primary actor** | Guest (Unregistered User) |
+| **Preconditions** | Visitor is not logged in and has no registered session. |
+| **Trigger** | Guest opens the storefront. |
+| **Main flow** | 1) View catalog. 2) Open product details. 3) Use search and filters/sort. |
+| **Alternatives** | **A1 (Add to Cart):** Guest clicks add-to-cart → system shows registration/login prompt modal with **Create an Account** and **Log In** actions → after successful auth, return to prior catalog/product page. |
+| **Postconditions** | Guest remains unauthenticated unless they choose to register/log in. |
 
 #### UC-01 Customer registration with email notification
 
