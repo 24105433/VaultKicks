@@ -9,7 +9,7 @@
 
 ### 1.1 Technical narrative
 
-This diagram maps **all fifteen core entities** from the Data Dictionary to a **domain-oriented class model**. **`BaseEntity`** factors **`id`**, **`createdAt`**, and **`updatedAt`** (**inheritance** — every entity class, including **`Product`** and **`Address`**, extends **`BaseEntity`**). **Associations** mirror the ERD: a **`User`** owns **many `Address`** records (**1:N**, **FR-005**); **`Order`** references a **specific `Address`** for shipping (not merely the user), so fulfillment uses the snapshot of ship-to details. **Aggregation** models carts composed of **`CartItem`** lines referencing **`SizeVariant`**; orders **aggregate** **`OrderItem`** snapshots and link to a single **`Shipment`**. **`Product`** maintains a **one-to-many (1:N)** aggregation to **`SizeVariant`**. **`PaymentProvider`** is an **abstraction**; **`MockPaymentProvider`** implements mock lifecycle (FR-030–034, NFR-MNT-002). **`CheckoutService`** and **`ReservationService`** coordinate **`reserveStock()`**, **`processMockPayment()`**, and reservation lifecycle per UC-03 and IC-01–IC-02.
+This diagram maps **all fifteen core entities** from the Data Dictionary to a **domain-oriented class model**. Each entity class carries its own `id` (UUID), `createdAt`, and `updatedAt` fields directly, with no shared base class. **Associations** mirror the ERD: a **`User`** owns **many `Address`** records (**1:N**, **FR-005**); **`Order`** references a **specific `Address`** for shipping (not merely the user), so fulfillment uses the snapshot of ship-to details. **Aggregation** models carts composed of **`CartItem`** lines referencing **`SizeVariant`**; orders **aggregate** **`OrderItem`** snapshots and link to a single **`Shipment`**. **`Product`** maintains a **one-to-many (1:N)** aggregation to **`SizeVariant`**. **`PaymentProvider`** is an **abstraction**; **`MockPaymentProvider`** implements mock lifecycle (FR-030–034, NFR-MNT-002). **`CheckoutService`** and **`ReservationService`** coordinate **`reserveStock()`**, **`processMockPayment()`**, and reservation lifecycle per UC-03 and IC-01–IC-02.
 
 Public methods are representative **application-layer** operations; attributes follow **private** encapsulation with accessors implied.
 
@@ -19,7 +19,10 @@ The **`Product`** class lists **private** fields that **fully align** with the D
 
 #### Design notes — `Address` (FR-005, checkout)
 
-The **`Address`** entity (**inherits `BaseEntity`**) models **multiple saved shipping locations** per **`User`** (**1:N**). Fields **`label`**, **`recipientName`**, **`phoneNumber`**, **`streetAddress`**, **`barangay`**, **`city`**, **`province`**, **`zipCode`**, and **`isDefault`** support the **`addresses`** table in `VaultKicks_Design_Technical_Docs.md`. **`Order`** references a **specific `Address`** via association (`shipsTo`) so fulfillment uses the chosen address row, not only the user identity.
+The **`Address`** entity models **multiple saved shipping locations** per **`User`** (**1:N**). Fields **`label`**, **`recipientName`**, **`phoneNumber`**, **`streetAddress`**, **`barangay`**, **`city`**, **`province`**, **`zipCode`**, and **`isDefault`** support the **`addresses`** table in `VaultKicks_Design_Technical_Docs.md`. **`Order`** references a **specific `Address`** via association (`shipsTo`) so fulfillment uses the chosen address row, not only the user identity.
+
+**Design notes — Guest / Unregistered User (FR-017, FR-020a)**
+A `GuestSession` is a lightweight, transient (non-persisted) object that represents an unauthenticated visitor. It carries no `id`, `createdAt`, or `updatedAt` fields because it is never written to the database. `GuestSession` has a dependency on `Product`, `SizeVariant`, and `Cart` for read-only browsing. When a guest attempts to add to cart, `CartService` (or the UI layer) checks authentication state and raises an `AuthRequiredException`, directing the user to registration or login (FR-020a). No cart row is created for a guest.
 
 ### 1.2 Mermaid — class diagram
 
@@ -27,16 +30,10 @@ The **`Address`** entity (**inherits `BaseEntity`**) models **multiple saved shi
 classDiagram
   direction TB
 
-  class BaseEntity {
+  class User {
     -UUID id
     -Instant createdAt
     -Instant updatedAt
-    +getId() UUID
-    +getCreatedAt() Instant
-    +getUpdatedAt() Instant
-  }
-
-  class User {
     -String email
     -String passwordHash
     -UserRole role
@@ -50,6 +47,9 @@ classDiagram
   }
 
   class Address {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String label
     -String recipientName
     -String phoneNumber
@@ -64,6 +64,9 @@ classDiagram
   }
 
   class Product {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String sku
     -String brand
     -String model
@@ -79,12 +82,18 @@ classDiagram
   note for Product "§8.3 Data Dictionary. FR-011: brand, model, colorway on product detail. FR-013: facets for search/filter."
 
   class ProductImage {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String imageUrl
     -int sortOrder
     +getDisplayUrl() String
   }
 
   class SizeVariant {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String sizeLabel
     -int stockOnHand
     -BigDecimal priceOverride
@@ -94,6 +103,9 @@ classDiagram
   }
 
   class AuthenticityReview {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -VerificationDecision decision
     -String notes
     -Instant reviewedAt
@@ -101,11 +113,17 @@ classDiagram
   }
 
   class Cart {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     +getOrCreateForUser(UUID userId) Cart
     +clear() void
   }
 
   class CartItem {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -int quantity
     -BigDecimal unitPriceSnapshot
     +updateQuantity(int q) void
@@ -113,6 +131,9 @@ classDiagram
   }
 
   class InventoryReservation {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -int reservedQty
     -ReservationStatus status
     -Instant expiresAt
@@ -123,6 +144,9 @@ classDiagram
   }
 
   class Order {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String orderNumber
     -OrderStatus status
     -BigDecimal subtotalAmount
@@ -136,6 +160,9 @@ classDiagram
   }
 
   class OrderItem {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -int quantity
     -BigDecimal unitPrice
     -BigDecimal lineTotal
@@ -143,6 +170,9 @@ classDiagram
   }
 
   class PaymentTransaction {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String provider
     -String mockReference
     -PaymentTxnStatus status
@@ -154,6 +184,9 @@ classDiagram
   }
 
   class Shipment {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String courierName
     -String trackingNumber
     -Instant shippedAt
@@ -162,6 +195,9 @@ classDiagram
   }
 
   class NotificationLog {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -NotificationChannel channel
     -TemplateCode templateCode
     -String recipient
@@ -174,6 +210,9 @@ classDiagram
   }
 
   class AuditLog {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
     -String action
     -String entityType
     -UUID entityId
@@ -215,23 +254,14 @@ classDiagram
     +checkout(UUID userId, CheckoutCommand cmd) CheckoutResult
   }
 
-  CheckoutService --> OrderService
+  class GuestSession {
+    +browseProducts() List~Product~
+    +viewProductDetail(UUID productId) Product
+    +searchAndFilter(SearchQuery q) List~Product~
+    +addToCart() AuthRequiredException
+  }
 
-  BaseEntity <|-- User
-  BaseEntity <|-- Address
-  BaseEntity <|-- Product
-  BaseEntity <|-- ProductImage
-  BaseEntity <|-- SizeVariant
-  BaseEntity <|-- AuthenticityReview
-  BaseEntity <|-- Cart
-  BaseEntity <|-- CartItem
-  BaseEntity <|-- InventoryReservation
-  BaseEntity <|-- Order
-  BaseEntity <|-- OrderItem
-  BaseEntity <|-- PaymentTransaction
-  BaseEntity <|-- Shipment
-  BaseEntity <|-- NotificationLog
-  BaseEntity <|-- AuditLog
+  CheckoutService --> OrderService
 
   PaymentProvider <|.. MockPaymentProvider : realization
   CheckoutService --> PaymentProvider : dependency
@@ -257,6 +287,9 @@ classDiagram
   User "1" o-- "*" NotificationLog : receives
   Order "1" o-- "*" NotificationLog : relates
   User "1" o-- "*" AuditLog : actor
+  GuestSession ..> Product : browses
+  GuestSession ..> SizeVariant : views stock
+  GuestSession ..> Cart : blocked — auth required
 ```
 
 ---
@@ -265,12 +298,19 @@ classDiagram
 
 ### 2.1 Technical narrative
 
-This **activity-oriented workflow** implements **UC-03** and aligns with **SF-01**. The customer **Proceed to Checkout** triggers **line-level stock validation** and a **decision** on availability (**BR-01**, **IC-03**). On success, a **transactional reservation** runs (**FR-022**, **FR-024**, **IC-01**). An **`Order`** in **`PENDING_PAYMENT`** is created before **mock payment** (**FR-032**). The **mock outcome** branches **`SUCCESS`**, **`FAILED`**, and **`PENDING`/timeout** (reservation TTL per **FR-023**, **IC-02**). On **`SUCCESS`**, stock is finalized and the order moves toward **paid** fulfillment; **order confirmation**, **audit**, and **order confirmation email** are shown as **parallel** activities (email is **async** per **FR-065** / **BR-06** — business commit is not rolled back if mail fails). **`FAILED`** or **timeout** releases the reservation (**FR-025**) and cancels or leaves the order unconfirmed per policy.
+Before checkout is reachable, the system enforces an **auth gate** at the add-to-cart step: guest users who click "Add to Cart" are shown a registration/login prompt (FR-020a) and no cart row or reservation is created until they authenticate. This **activity-oriented workflow** implements **UC-03** and aligns with **SF-01**. The customer **Proceed to Checkout** triggers **line-level stock validation** and a **decision** on availability (**BR-01**, **IC-03**). On success, a **transactional reservation** runs (**FR-022**, **FR-024**, **IC-01**). An **`Order`** in **`PENDING_PAYMENT`** is created before **mock payment** (**FR-032**). The **mock outcome** branches **`SUCCESS`**, **`FAILED`**, and **`PENDING`/timeout** (reservation TTL per **FR-023**, **IC-02**). On **`SUCCESS`**, stock is finalized and the order moves toward **paid** fulfillment; **order confirmation**, **audit**, and **order confirmation email** are shown as **parallel** activities (email is **async** per **FR-065** / **BR-06** — business commit is not rolled back if mail fails). **`FAILED`** or **timeout** releases the reservation (**FR-025**) and cancels or leaves the order unconfirmed per policy.
 
 ### 2.2 Mermaid — activity diagram (flowchart)
 
 ```mermaid
 flowchart TB
+  GuestClick([Guest: clicks Add to Cart]) --> AuthCheck{User authenticated?}
+  AuthCheck -->|No| ShowPrompt[Show register / log in prompt modal]
+  ShowPrompt --> UserDecision{User action?}
+  UserDecision -->|Dismiss| EndBrowse([End: continue browsing as guest])
+  UserDecision -->|Register or Log In| AuthSuccess[Authentication succeeds]
+  AuthSuccess --> Start
+  AuthCheck -->|Yes| Start
   Start([Customer: Proceed to Checkout]) --> ValidateCart[Validate cart lines and product eligibility]
   ValidateCart --> StockGate{All lines have sufficient<br/>available stock?}
 
@@ -316,7 +356,7 @@ flowchart TB
 
 ### 3.1 Order entity — technical narrative
 
-**`Order.status`** follows **FR-041** and **FR-042**. **`PENDING_PAYMENT`** transitions to **`PAID`** only when mock payment succeeds (**BR-04**, **IC-04**). **`CANCELLED`** is reachable from **`PENDING_PAYMENT`** (failure, timeout, user cancel) and from **`PAID`** / **`PACKED`** only **before shipment** (**BR-05**, **IC-05**). **`SHIPPED`** and **`DELIVERED`** do **not** transition to **`CANCELLED`** in this model. Fulfillment progresses **`PAID` → `PACKED` → `SHIPPED` → `DELIVERED`** (admin/system actions per FR-043).
+**`Order.status`** follows **FR-041** and **FR-042**. **`PENDING_PAYMENT`** transitions to **`PAID`** only when mock payment succeeds (**BR-04**, **IC-04**). **`CANCELLED`** is reachable from **`PENDING_PAYMENT`** (failure, timeout, user cancel) and from **`PAID`** / **`PACKED`** only **before shipment** (**BR-05**, **IC-05**). **`SHIPPED`** and **`DELIVERED`** do **not** transition to **`CANCELLED`** in this model. Fulfillment progresses **`PAID` → `PACKED` → `SHIPPED` → `DELIVERED`** (admin/system actions per FR-043). Guest users never reach this state machine — an `Order` is only created for authenticated `Customer` accounts after the add-to-cart auth gate (FR-020a) and a successful reservation.
 
 ### 3.2 Mermaid — state diagram (`Order`)
 
@@ -342,7 +382,7 @@ stateDiagram-v2
 
 ### 3.3 InventoryReservation entity — technical narrative
 
-**`InventoryReservation.status`** starts **`ACTIVE`** when the lock is placed (**FR-022**). From **`ACTIVE`**, exactly one terminal path applies: **`CONSUMED`** when payment succeeds and stock is committed; **`RELEASED`** on cancel, mock **`FAILED`**, or explicit release (**FR-025**); **`EXPIRED`** when **`expires_at`** passes without completion (**FR-023**, **IC-02**). Terminal states do not transition further in the baseline model.
+**`InventoryReservation.status`** starts **`ACTIVE`** when the lock is placed (**FR-022**). From **`ACTIVE`**, exactly one terminal path applies: **`CONSUMED`** when payment succeeds and stock is committed; **`RELEASED`** on cancel, mock **`FAILED`**, or explicit release (**FR-025**); **`EXPIRED`** when **`expires_at`** passes without completion (**FR-023**, **IC-02**). Terminal states do not transition further in the baseline model. Reservations are only created for authenticated users; the guest add-to-cart auth gate (FR-020a) ensures no reservation attempt is ever made for an unauthenticated session.
 
 ### 3.4 Mermaid — state diagram (`InventoryReservation`)
 
@@ -364,7 +404,8 @@ stateDiagram-v2
 ## 4. Rendering notes
 
 - **GitHub / VS Code:** Native Mermaid preview supports `classDiagram`, `flowchart`, and `stateDiagram-v2`.
-- **`Product` / §8.3:** The class lists **`brand`**, **`model`**, **`colorway`** (with other fields) and **`BaseEntity`** inheritance; **`Product` → `SizeVariant`** is modeled as **one-to-many** on the diagram edge.
+- **`Product` / §8.3:** The class lists **`brand`**, **`model`**, **`colorway`** (with other fields); **`Product` → `SizeVariant`** is modeled as **one-to-many** on the diagram edge.
+- **`GuestSession`:** Non-persisted transient class — no `id`, `createdAt`, or `updatedAt` fields. Dashed dependency arrows (`..>`) to `Product`, `SizeVariant`, and `Cart` reflect read-only browsing access and the blocked add-to-cart path.
 - **`note for Product`:** Requires a recent Mermaid version; if preview fails, move the note text into §1.1 Design notes only.
 - **Class diagram size:** If the renderer clips, split **entities** vs **services** into two diagrams while keeping the same relationships in the narrative.
 - **Traceability:** Class names align with the technical **`addresses`** table / **`User`–`Address`–`Order`** associations; **`products`** → `Product`, etc.
