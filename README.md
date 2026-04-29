@@ -1,25 +1,33 @@
-#  Vault Kicks: Branded Sneakers Marketplace
+# VaultKicks Backend (Spring Boot)
 
-Vault Kicks is an online shopping platform designed for buying and selling authentic branded sneakers (e.g., Nike, Adidas, New Balance, Jordan). This project focuses on providing a secure, convenient, and trustworthy marketplace for sneaker enthusiasts.
+VaultKicks is an online sneaker shop backend built with Spring Boot, focused on secure user identity, inventory reliability, and scalable modular domain growth across phased delivery.
 
-##  Features
+## Prerequisites
 
-### For Customers
-* **Browse & Search:** View a wide selection of branded sneakers with real-time price and size updates.
-* **Secure Checkout:** Place orders and pay electronically through a secure system.
-* **Authenticity Guaranteed:** Shop with confidence knowing products are verified.
+- Java 17
+- MySQL 8
+- Maven 3.8+
 
-### For Administrators
-* **Inventory Management:** Track stock levels to prevent overselling.
-* **Product Verification:** A dedicated workflow to verify the authenticity of every pair.
-* **Order & Shipment Processing:** Manage the lifecycle of an order from payment to delivery.
+## Run Locally
 
-##  Tech Stack
-* **Frontend:** React.js / HTML & CSS
-* **Backend:** Node.js / Python / PHP
-* **Database:** MySQL / PostgreSQL / MongoDB
+```bash
+./mvnw spring-boot:run
+```
 
-## Security Goals
-* Prevent counterfeit transactions through admin verification.
-* Ensure data privacy for electronic payments.
-* Maintain inventory accuracy to avoid order cancellations.
+## Run Tests
+
+```bash
+./mvnw test
+```
+
+## Phase Status
+
+- [x] Phase 1: project skeleton + User entity (DONE)
+- [ ] Phase 2: auth registration service
+- [ ] Phase 3: auth controller endpoints
+- [ ] Phase 4: login/authentication wiring
+- [ ] Phase 5: RBAC and protected routes
+- [ ] Phase 6: catalog domain
+- [ ] Phase 7: cart domain
+- [ ] Phase 8: checkout/payment/order flow
+- [ ] Phase 9: admin/support/audit modules
