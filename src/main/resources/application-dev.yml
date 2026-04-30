@@ -17,8 +17,9 @@ spring:
   flyway:
     enabled: true
   session:
+    store-type: jdbc
     jdbc:
-      initialize-schema: always
+      initialize-schema: never
 
 app:
   security:

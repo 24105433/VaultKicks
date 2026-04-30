@@ -31,3 +31,7 @@ VaultKicks is an online sneaker shop backend built with Spring Boot, focused on 
 - [ ] Phase 7: cart domain
 - [ ] Phase 8: checkout/payment/order flow
 - [ ] Phase 9: admin/support/audit modules
+
+## Known issues
+
+- **Smoke tests temporarily disabled** — Testcontainers cannot auto-detect Docker Desktop on this Windows machine despite Docker working correctly via the CLI. Tests are marked `@Disabled` until this is resolved. Manual verification via `mvn spring-boot:run` plus a database `DESCRIBE users` query is used in lieu of automated tests for Phase 1.
