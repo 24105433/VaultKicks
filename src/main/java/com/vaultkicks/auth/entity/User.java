@@ -32,7 +32,7 @@ public class User extends BaseEntity {
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "ENUM('CUSTOMER', 'ADMIN')")
+    @Column(nullable = false, length = 20)
     private UserRole role;
 
     @Column(name = "first_name", nullable = false, length = 100)

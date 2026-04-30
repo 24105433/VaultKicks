@@ -1,0 +1,73 @@
+package com.vaultkicks.auth.service;
+
+import com.vaultkicks.auth.dto.RegisterRequest;
+import com.vaultkicks.auth.entity.User;
+import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.common.enums.UserRole;
+import com.vaultkicks.common.exception.EmailAlreadyExistsException;
+import com.vaultkicks.common.exception.WeakPasswordException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    /**
+     * Registers a new customer account.
+     *
+     * Implements FR-002 (registration) and NFR-SEC-001 (BCrypt password hashing).
+     * Privilege escalation prevention: role is forced to CUSTOMER regardless of input.
+     *
+     * @param request validated registration data
+     * @return the persisted User
+     * @throws EmailAlreadyExistsException if email is already registered
+     * @throws WeakPasswordException       if password fails service-layer policy
+     */
+    @Transactional
+    public User register(RegisterRequest request) {
+        String normalizedEmail = normalizeEmail(request.email());
+        validatePassword(request.password());
+
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            log.info("Registration rejected: email already exists [{}]", normalizedEmail);
+            throw new EmailAlreadyExistsException(normalizedEmail);
+        }
+
+        String hashedPassword = passwordEncoder.encode(request.password());
+
+        User user = User.builder()
+                .email(normalizedEmail)
+                .passwordHash(hashedPassword)
+                .role(UserRole.CUSTOMER)  // privilege escalation prevention
+                .firstName(request.firstName().trim())
+                .lastName(request.lastName().trim())
+                .phoneNumber(request.phoneNumber() != null ? request.phoneNumber().trim() : null)
+                .active(true)
+                .build();
+
+        User saved = userRepository.save(user);
+        log.info("User registered successfully [id={}, email={}]", saved.getId(), saved.getEmail());
+        return saved;
+    }
+
+    private String normalizeEmail(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Email cannot be blank");
+        }
+        return raw.trim().toLowerCase();
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.length() < 8) {
+            throw new WeakPasswordException("Password must be at least 8 characters");
+        }
+    }
+}
