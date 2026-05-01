@@ -1,8 +1,6 @@
 spring:
   datasource:
-    # H2 in MySQL compatibility mode — close enough for Phase 1 to validate entity↔schema mapping.
-    # We intentionally trade real MySQL fidelity for setup simplicity until Docker setup is resolved.
-    url: jdbc:h2:mem:vaultkicks_test;MODE=MYSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    url: jdbc:h2:mem:vaultkicks_test;MODE=MYSQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:
