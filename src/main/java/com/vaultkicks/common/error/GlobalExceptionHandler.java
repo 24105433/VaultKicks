@@ -1,6 +1,7 @@
 package com.vaultkicks.common.error;
 
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
+import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,12 @@ public class GlobalExceptionHandler {
             AccessDeniedException ex, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, "ACCESS_DENIED",
                 "You do not have permission to access this resource", request, null);
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(
+            ResourceNotFoundException ex, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(Exception.class)
