@@ -1,7 +1,7 @@
 # VaultKicks Capstone — Session Handoff
 
-**Last updated:** May 2, 2026 (after Phase 8 commit)
-**Current state:** Phase 8 (Cart) verified and pushed. Ready for Phase 9 (Checkout).
+**Last updated:** May 2, 2026 (after Phase 9 complete)
+**Current state:** Phase 9 (Checkout) verified, race-condition demo proven against real MySQL, all cleanup committed. Ready for frontend (or Phase 10/11 if preferred).
 
 ---
 
@@ -45,11 +45,14 @@ Claude will then have full context to resume.
 | 6 | Catalog public read endpoints + V3+V4 migrations + IC-03 enforcement | ✅ Committed |
 | 7a | Admin catalog CRUD + verification workflow (FR-014, FR-016) | ✅ Committed |
 | 8 | Cart module — user-scoped cart, add/update/remove/clear | ✅ Committed (latest commit: 5ab57e5) |
-| 9 | **Checkout** — reservation locking, mock payment, idempotency | ⏳ NEXT |
+| 9 | **Checkout** — reservation locking (IC-01), mock payment (IC-04), idempotency (IC-06), order history | ✅ Committed (latest: 100b90d) |
+| 9-cleanup | MissingRequestHeaderException handler, gitignore *.log, stale comments | ✅ Committed |
+⏳ NEXT |
+| Frontend | React + Vite SPA | ⏳ Pending |
 | 10 | Notifications (email service with retry) | ⏳ Pending |
 | 11 | Audit log (IC-07) | ⏳ Pending |
 | 7b | Cloudinary image upload integration | ⏳ Deferred (was split out of Phase 7) |
-| Frontend | React + Vite SPA | ⏳ Pending |
+
 
 ---
 
@@ -70,6 +73,10 @@ Claude will then have full context to resume.
 - `PUT /api/cart/items/{itemId}` — update quantity (0 = remove)
 - `DELETE /api/cart/items/{itemId}` — remove specific item
 - `DELETE /api/cart` — clear all items (cart row stays)
+- `POST /api/checkout/initiate` — reserve stock, create PENDING_PAYMENT order. Header: `Idempotency-Key: <uuid>` required
+- `POST /api/checkout/{orderId}/pay` — mock payment, transition to PAID/FAILED/EXPIRED
+- `GET /api/orders` — paginated order history, newest first (page/size query params)
+- `GET /api/orders/{id}` — single order detail with items + payments
 
 ### Admin only (ROLE_ADMIN)
 - `GET /api/admin/ping` — sanity check endpoint
@@ -91,7 +98,7 @@ Claude will then have full context to resume.
 
 **vaultkicks_dev** in MySQL 8 (Local instance MySQL80)
 
-**Flyway migrations applied: V1 → V5**
+**Flyway migrations applied: V1 → V6**
 
 Tables:
 - `users` — id, email, password_hash (BCrypt cost 12), role (CUSTOMER/ADMIN), first_name, last_name, phone_number, active, created_at, updated_at
@@ -103,6 +110,10 @@ Tables:
 - `authenticity_reviews` — id, product_id, reviewer_user_id, decision, notes, reviewed_at (FR-016 audit trail)
 - `carts` — id, user_id (UNIQUE — one per user), created_at, updated_at
 - `cart_items` — id, cart_id, size_variant_id, quantity (1-10 CHECK constraint), UNIQUE(cart_id, size_variant_id)
+- `orders` — id, user_id, status (PENDING_PAYMENT/PAID/FAILED/EXPIRED/CANCELLED), total_amount, idempotency_key (UNIQUE), paid_at, created_at, updated_at
+- `order_items` — id, order_id, size_variant_id, quantity, unit_price_at_purchase, line_total
+- `reservations` — id, size_variant_id, order_id, quantity, status (ACTIVE/CONSUMED/EXPIRED), expires_at, created_at
+- `payments` — id, order_id, amount, status (PENDING/SUCCEEDED/FAILED), mock_transaction_id, created_at
 
 **V4 seed data:**
 - 4 demo products (3 AUTHENTIC_VERIFIED + 1 PENDING)
@@ -139,6 +150,10 @@ Tables:
 
 ## Architecture decisions locked in
 
+- **Pessimistic row locking via `SELECT ... FOR UPDATE`** on `size_variants` during checkout — serializes concurrent reservations on the same variant. Manual race-condition demo (`docs/manual-race-condition-test.md`) proves IC-01 works against MySQL.
+- **Idempotency via client-supplied `Idempotency-Key` header** (Stripe convention). Stored on `orders.idempotency_key` with UNIQUE constraint as the safety net for concurrent races.
+- **Inline reservation expiry only** (no scheduled job) — every checkout cleans up expired holds on the variants it touches. Simpler than a background scheduler. Holds release lazily on next checkout of the same variant.
+- **Mock payment service** — synchronous, in-process, configurable success rate (default 0.9, 1.0 in tests via `application-test.yml` for determinism). Payment-order consistency (IC-04) achieved via single `@Transactional` method on `payOrder`.
 - **BCrypt cost 12** for password hashing
 - **Session-based auth** with JSESSIONID cookies (HttpOnly, SameSite=Lax, Secure in prod), 30-min idle timeout, max 3 sessions per user
 - **HikariCP max-pool-size: 5** (free-tier MySQL friendly)
@@ -197,6 +212,7 @@ D:\VaultKicks\
 │   │       ├── application.yml, application-dev.yml, application-prod.yml
 │   │       └── db/migration/V1__... → V5__create_cart_tables.sql
 │   └── test/
+        │       │   ├── orders/controller/CheckoutControllerIntegrationTest.java, OrderControllerIntegrationTest.java
 │       ├── java/com/vaultkicks/
 │       │   ├── auth/service/AuthServiceTest.java
 │       │   ├── auth/controller/AuthControllerIntegrationTest.java
@@ -205,9 +221,18 @@ D:\VaultKicks\
 │       │   ├── catalog/controller/CatalogControllerIntegrationTest.java, AdminCatalogControllerIntegrationTest.java
 │       │   └── cart/controller/CartControllerIntegrationTest.java
 │       └── resources/application-test.yml (H2 in MySQL mode)
+│   │   │   ├── orders/
+│   │   │   │   ├── controller/CheckoutController.java, OrderController.java
+│   │   │   │   ├── dto/InitiateCheckoutResponse.java, PayOrderResponse.java, OrderSummaryResponse.java, OrderDetailResponse.java
+│   │   │   │   ├── entity/Order.java, OrderItem.java, Reservation.java, Payment.java
+│   │   │   │   ├── repository/OrderRepository.java, OrderItemRepository.java, ReservationRepository.java, PaymentRepository.java
+│   │   │   │   └── service/CheckoutService.java, OrderService.java, MockPaymentService.java
+├── docs/
+│   ├── manual-race-condition-test.md
+│   └── session-handoff.md
 ```
 
-**Test count:** ~37 passing + 1 skipped (smoke test disabled pending Testcontainers fix)
+**Test count:** 62 passing + 1 skipped (Testcontainers smoke test, intentionally disabled — Windows + Docker Desktop pipe mismatch, working around with H2 + manual race demo)
 
 ---
 
@@ -224,7 +249,7 @@ D:\VaultKicks\
 
 ## Known issues / TODOs
 
-1. **Phase 9 BLOCKER:** Testcontainers + Docker Desktop named pipe mismatch. Checkout's reservation locking (`SELECT ... FOR UPDATE`) cannot be reliably tested on H2. Options: (a) fix Testcontainers config to use `dockerDesktopLinuxEngine` pipe, (b) write checkout tests as non-locking integration tests + manually verify locking with two PowerShell sessions, (c) use a hosted MySQL test container service.
+1. **Testcontainers blocker — accepted, not fixed.** Docker Desktop on Windows uses `dockerDesktopLinuxEngine` named pipe; Testcontainers expects `docker_engine`. Attempted fixes via `~/.testcontainers.properties` and `DOCKER_HOST` env var both failed (CLI proxy intercepts engine API calls). Working around by running tests on H2 in MySQL mode and proving real MySQL locking via `docs/manual-race-condition-test.md`. For capstone defense purposes, the manual demo + screenshots are arguably better evidence than a green CI check.
 
 2. **Cosmetic bug:** First create product response returns empty `createdAt`/`updatedAt`. Subsequent reads show timestamps correctly. Fix: `productRepository.saveAndFlush(product)` in `createProduct()` before mapping.
 
@@ -239,6 +264,7 @@ D:\VaultKicks\
 7. **`spring.jpa.open-in-view: true` warning** in dev logs. Set to `false` in production config to avoid lazy-load surprises during view rendering. (Not critical since we don't have a view layer.)
 
 8. **Spring Boot 3.3.x deprecation warning** about `UserDetailsService beans will not be used for username/password login` — false alarm, our `DaoAuthenticationProvider` IS using it correctly. Can suppress later.
+9. **Em-dash in exception messages** displays as `ù` in Windows console output (not in API responses). Cosmetic only. Could replace with hyphen in `EmptyCartException` etc., or change the console code page. Low priority.
 
 ---
 
@@ -265,22 +291,31 @@ Endpoints:
 - `GET /api/orders/{id}` — single order detail
 
 ---
+## Phase 9 evidence (capstone defense materials)
+
+For the IC-01 reservation-locking demo:
+- Demo doc: `docs/manual-race-condition-test.md`
+- Screenshots needed (capture next time you run the demo, or you may have them already):
+  1. Customer A's PowerShell window: successful PENDING_PAYMENT response
+  2. Customer B's PowerShell window: 409 INSUFFICIENT_STOCK response with structured `problems` body
+  3. MySQL Workbench query showing `committed_qty: 1`, `stock_on_hand: 1`, exactly one order owned by Customer A
+
+Test artifacts:
+- 11 tests in `CheckoutControllerIntegrationTest` (TC-CHK-1 through TC-CHK-11)
+- 6 tests in `OrderControllerIntegrationTest` (TC-ORD-1 through TC-ORD-6)
+- All cover happy path, idempotency replay, ownership boundaries, error mapping
 
 ## How to resume in a new chat
 
 After pasting this doc, here are the typical next moves:
 
-**A. Continue building (Phase 9):**
-> "Send the Phase 9 (Checkout) prompt. Keep in mind the Testcontainers blocker — let's discuss how to handle locking tests before generating code."
+**A. Start the React + Vite frontend.** Backend is feature-complete enough to wire UI against — auth, catalog, cart, checkout, orders all functional. There's an existing `/frontend` directory from an earlier session that may be empty or incomplete; we'll audit and either extend or restart.
 
-**B. Pause backend, build a small frontend:**
-> "Pause backend phases. Generate a minimal React + Vite frontend that hits the existing endpoints (login, browse, add to cart). I want to see something visual."
+**B. Phase 10 (Notifications).** Email service with retry, fires on order PAID/FAILED. Backend completion track.
 
-**C. Fix the known issues first:**
-> "Before Phase 9, let's fix the createdAt-empty bug, the HttpMessageNotReadableException → 400 mapping, and re-enable CSRF properly with a token endpoint."
+**C. Phase 11 (Audit log).** IC-07 — record admin actions, login attempts, order state changes. Backend completion track.
 
-**D. Take a break:**
-> Just... take a break. Come back tomorrow. The repo is in a clean, fully-committed state.
+**D. Phase 7b (Cloudinary).** Replace URL-string product images with real multipart upload. Was deferred from Phase 7.
 
 ---
 
