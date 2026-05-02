@@ -3,3 +3,9 @@ spring:
     name: vaultkicks
   profiles:
     default: dev
+
+vaultkicks:
+  payment:
+    mock:
+      success-rate: 0.9
+      # seed: 12345  # uncomment to make payment outcomes deterministic for testing
