@@ -60,10 +60,11 @@ public class SecurityConfig {
                 .ignoringRequestMatchers(
                     "/api/auth/register",
                     "/api/auth/login",
-                     "/api/auth/logout",
-                    "/api/admin/**"   // TODO: re-enable CSRF when frontend wires up token endpoint
-    )
-)
+                    "/api/auth/logout",
+                    "/api/admin/**",
+                    "/api/cart/**"
+                )
+            )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .maximumSessions(3)
@@ -72,6 +73,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/catalog/**").permitAll()
                 .requestMatchers("/api/auth/logout", "/api/auth/me").authenticated()
+                .requestMatchers("/api/cart/**").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
