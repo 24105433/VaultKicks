@@ -4,3 +4,6 @@ target/
 .vscode/
 *.iml
 HELP.md
+
+# Diagnostic logs from build runs
+*.log

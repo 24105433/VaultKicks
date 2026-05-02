@@ -15,6 +15,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MissingRequestHeaderException;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -66,13 +67,20 @@ public class GlobalExceptionHandler {
             ResourceNotFoundException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", ex.getMessage(), request, null);
     }
-
     @ExceptionHandler(EmptyCartException.class)
-    public ResponseEntity<ErrorResponse> handleEmptyCart(EmptyCartException ex, HttpServletRequest request) {
+    public ResponseEntity<ErrorResponse> handleEmptyCart(
+            EmptyCartException ex, HttpServletRequest request) {
         log.warn("Checkout attempted with empty cart [path={}]", request.getRequestURI());
         return build(HttpStatus.BAD_REQUEST, "EMPTY_CART", ex.getMessage(), request, null);
     }
-
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ErrorResponse> handleMissingHeader(
+            MissingRequestHeaderException ex, HttpServletRequest request) {
+        log.warn("Missing required header [path={}, header={}]",
+            request.getRequestURI(), ex.getHeaderName());
+        return build(HttpStatus.BAD_REQUEST, "MISSING_HEADER",
+            "Required header is missing: " + ex.getHeaderName(), request, null);
+    }   
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<Map<String, Object>> handleInsufficientStock(
             InsufficientStockException ex, HttpServletRequest request) {
