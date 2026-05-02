@@ -1,10 +1,12 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
+import { useCartStore } from '../stores/cartStore.js';
 
 export default function Navbar() {
   const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const cartCount = useCartStore((s) => s.totalItemCount);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -35,6 +37,20 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-4">
+          {status === 'authenticated' && (
+            <Link
+              to="/cart"
+              className="relative text-sm text-neutral-400 hover:text-white transition-colors"
+              aria-label="Cart"
+            >
+              Cart
+              {cartCount > 0 && (
+                <span className="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center bg-white text-black text-xs font-semibold rounded-full">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+          )}
           {status === 'authenticated' ? (
             <>
               <span className="text-sm text-neutral-400 hidden sm:inline">

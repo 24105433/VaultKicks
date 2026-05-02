@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import * as authApi from '../api/auth.js';
+import { useCartStore } from './cartStore.js';
 
 /**
  * Auth store. Single source of truth for current user and authentication state.
@@ -40,13 +41,14 @@ export const useAuthStore = create((set, get) => ({
     const user = await authApi.getMe();
     set({ status: 'authenticated', user });
     return user;
-},
+  },
 
   logout: async () => {
     try {
       await authApi.logout();
     } finally {
       set({ status: 'unauthenticated', user: null });
+      useCartStore.getState().reset();
     }
   },
 

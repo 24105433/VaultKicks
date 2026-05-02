@@ -1,20 +1,30 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore.js';
+import { useCartStore } from './stores/cartStore.js';
 import AppLayout from './components/AppLayout.jsx';
 import HomePage from './pages/HomePage.jsx';
 import CatalogPage from './pages/CatalogPage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import CartPage from './pages/CartPage.jsx';
+import CartAddedPage from './pages/CartAddedPage.jsx';
 
 export default function App() {
   const status = useAuthStore((s) => s.status);
   const bootstrap = useAuthStore((s) => s.bootstrap);
+  const loadCart = useCartStore((s) => s.load);
 
   useEffect(() => {
     bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      loadCart();
+    }
+  }, [status, loadCart]);
 
   if (status === 'bootstrapping') {
     return (
@@ -33,6 +43,8 @@ export default function App() {
           <Route path="/products/:id" element={<ProductDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/cart/added/:itemId" element={<CartAddedPage />} />
           <Route path="*" element={<HomePage />} />
         </Route>
       </Routes>

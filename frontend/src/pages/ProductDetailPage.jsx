@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { getProduct } from '../api/catalog.js';
 import { formatPeso } from '../utils/formatters.js';
+import { useAuthStore } from '../stores/authStore.js';
+import { useCartStore } from '../stores/cartStore.js';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const authStatus = useAuthStore((s) => s.status);
+  const cartLoading = useCartStore((s) => s.loading);
+  const addToCart = useCartStore((s) => s.add);
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,6 +31,7 @@ export default function ProductDetailPage() {
         setProduct(p);
         setActiveImageIndex(0);
         setSelectedVariantId(null);
+        setAddError(null);
         setLoading(false);
       })
       .catch((e) => {
@@ -30,6 +41,28 @@ export default function ProductDetailPage() {
       });
     return () => { cancelled = true; };
   }, [id]);
+
+  const handleAddToCart = async () => {
+    if (!selectedVariantId) return;
+
+    if (authStatus !== 'authenticated') {
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+
+    setAdding(true);
+    setAddError(null);
+    try {
+      const response = await addToCart(selectedVariantId, 1);
+      const addedItem = response.items.find((it) => it.sizeVariantId === selectedVariantId);
+      navigate(`/cart/added/${addedItem.id}`, {
+        state: { item: addedItem, totalPrice: response.totalPrice },
+      });
+    } catch (e) {
+      setAddError(e.message || 'Failed to add to cart');
+      setAdding(false);
+    }
+  };
 
   if (loading) return <ProductDetailSkeleton />;
 
@@ -55,20 +88,32 @@ export default function ProductDetailPage() {
     );
   }
 
-  const sortedImages = [...(product.images || [])].sort(
-    (a, b) => a.sortOrder - b.sortOrder
-  );
-  const mainImage = sortedImages[activeImageIndex];
+  const imageUrls = product.imageUrls || [];
+  const mainImageUrl = imageUrls[activeImageIndex];
 
   const sortedVariants = [...(product.sizeVariants || [])].sort((a, b) =>
     a.sizeLabel.localeCompare(b.sizeLabel, undefined, { numeric: true })
   );
 
   const selectedVariant = sortedVariants.find((v) => v.id === selectedVariantId);
-  const displayPrice =
-    selectedVariant != null
-      ? (selectedVariant.priceOverride ?? product.basePrice)
-      : product.basePrice;
+  const displayPrice = selectedVariant?.effectivePrice ?? product.basePrice;
+
+  const hasAnyStock = sortedVariants.some((v) => (v.availableStock ?? 0) > 0);
+  let buttonLabel = 'Add to cart';
+  let buttonDisabled = false;
+  let buttonReason = null;
+  if (!hasAnyStock) {
+    buttonLabel = 'Out of stock';
+    buttonDisabled = true;
+  } else if (!selectedVariantId) {
+    buttonDisabled = true;
+    buttonReason = 'Select a size first';
+  } else if (adding) {
+    buttonLabel = 'Adding…';
+    buttonDisabled = true;
+  } else if (cartLoading) {
+    buttonDisabled = true;
+  }
 
   return (
     <div>
@@ -80,9 +125,9 @@ export default function ProductDetailPage() {
         {/* Image gallery */}
         <div>
           <div className="aspect-square bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden mb-4">
-            {mainImage ? (
+            {mainImageUrl ? (
               <img
-                src={mainImage.imageUrl}
+                src={mainImageUrl}
                 alt={`${product.brand} ${product.model}`}
                 className="w-full h-full object-cover"
               />
@@ -92,18 +137,18 @@ export default function ProductDetailPage() {
               </div>
             )}
           </div>
-          {sortedImages.length > 1 && (
+          {imageUrls.length > 1 && (
             <div className="grid grid-cols-5 gap-3">
-              {sortedImages.map((img, i) => (
+              {imageUrls.map((url, i) => (
                 <button
                   type="button"
-                  key={img.id}
+                  key={`${url}-${i}`}
                   onClick={() => setActiveImageIndex(i)}
                   className={`aspect-square bg-neutral-900 border rounded overflow-hidden transition-colors ${
                     i === activeImageIndex ? 'border-white' : 'border-neutral-800 hover:border-neutral-600'
                   }`}
                 >
-                  <img src={img.imageUrl} alt="" className="w-full h-full object-cover" />
+                  <img src={url} alt="" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -112,13 +157,6 @@ export default function ProductDetailPage() {
 
         {/* Info */}
         <div>
-          {product.verificationStatus === 'AUTHENTIC_VERIFIED' && (
-            <div className="inline-flex items-center gap-1 px-2 py-1 bg-green-950 border border-green-800 rounded-full text-xs mb-4">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-              <span className="text-green-300 font-medium tracking-wide">AUTHENTIC VERIFIED</span>
-            </div>
-          )}
-
           <p className="text-sm uppercase tracking-wider text-neutral-500 mb-1">
             {product.brand}
           </p>
@@ -135,8 +173,8 @@ export default function ProductDetailPage() {
             <p className="text-sm font-medium text-neutral-300 mb-3">Select size</p>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {sortedVariants.map((v) => {
-                const available = v.stockOnHand - v.committedQty;
-                const purchasable = v.active && available > 0;
+                const available = v.availableStock ?? 0;
+                const purchasable = available > 0;
                 const isSelected = selectedVariantId === v.id;
                 return (
                   <button
@@ -144,15 +182,21 @@ export default function ProductDetailPage() {
                     type="button"
                     disabled={!purchasable}
                     onClick={() => setSelectedVariantId(v.id)}
-                    className={`px-4 py-3 border rounded-md text-sm transition-colors ${
+                    className={`relative px-4 py-3 border rounded-md text-sm transition-colors ${
                       !purchasable
-                        ? 'border-neutral-900 text-neutral-700 line-through cursor-not-allowed'
+                        ? 'border-neutral-900 bg-neutral-950 text-neutral-700 cursor-not-allowed'
                         : isSelected
                           ? 'border-white bg-white text-black font-semibold'
                           : 'border-neutral-800 text-white hover:border-neutral-600'
                     }`}
+                    title={purchasable ? '' : 'No stock'}
                   >
                     {v.sizeLabel}
+                    {!purchasable && (
+                      <span className="block text-[10px] text-neutral-600 mt-0.5">
+                        No stock
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -162,34 +206,31 @@ export default function ProductDetailPage() {
             )}
           </div>
 
+          {addError && (
+            <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-4">
+              {addError}
+            </p>
+          )}
+
           <button
             type="button"
-            disabled
-            className="btn-primary w-full !cursor-not-allowed !opacity-50"
-            title="Cart functionality is coming in F4"
+            onClick={handleAddToCart}
+            disabled={buttonDisabled}
+            className="btn-primary w-full"
           >
-            Add to cart (coming in F4)
+            {buttonLabel}
           </button>
+          {buttonReason && (
+            <p className="text-xs text-neutral-500 mt-2 text-center">{buttonReason}</p>
+          )}
 
           <div className="mt-8 pt-6 border-t border-neutral-800 text-sm text-neutral-500 space-y-1">
             <p>SKU: <span className="text-neutral-300">{product.sku}</span></p>
-            {product.productCondition && (
-              <p>Condition: <span className="text-neutral-300">{formatCondition(product.productCondition)}</span></p>
-            )}
           </div>
         </div>
       </div>
     </div>
   );
-}
-
-function formatCondition(c) {
-  if (!c) return '';
-  return c
-    .toLowerCase()
-    .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
 }
 
 function ProductDetailSkeleton() {

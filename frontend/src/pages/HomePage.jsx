@@ -14,7 +14,7 @@ export default function HomePage() {
       </p>
       {user ? (
         <p className="text-neutral-400 mb-8">
-          Welcome back, <span className="text-white">{user.firstName}</span>.
+          Signed in as <span className="text-white">{user.firstName}</span>.
         </p>
       ) : null}
       <div className="flex gap-4">
