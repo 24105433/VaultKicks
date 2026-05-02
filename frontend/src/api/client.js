@@ -76,7 +76,12 @@ async function request(method, path, { body, headers, query } = {}) {
     throw new ApiError({
       status: response.status,
       errorCode: payload?.errorCode || 'UNKNOWN',
-      message: payload?.message || `HTTP ${response.status}`,
+      message: payload?.message || (
+        response.status === 401 ? 'Authentication required' :
+        response.status === 403 ? 'Access denied' :
+        response.status === 404 ? 'Not found' :
+        `Request failed (HTTP ${response.status})`
+      ),
       fieldErrors: payload?.fieldErrors,
       raw: payload,
     });

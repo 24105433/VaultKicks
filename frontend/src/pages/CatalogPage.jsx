@@ -23,47 +23,52 @@ export default function CatalogPage() {
   }, []);
 
   if (loading) {
-    return <p className="p-8 text-gray-600">Loading products...</p>;
+    return <p className="text-neutral-400">Loading products...</p>;
   }
 
   if (error) {
     return (
-      <div className="p-8">
-        <p className="font-semibold text-red-700">Error loading products</p>
-        <p className="text-sm text-red-600 mt-1">
+      <div className="bg-red-950 border border-red-900 rounded-md p-6">
+        <p className="font-semibold text-red-300">Error loading products</p>
+        <p className="text-sm text-red-400 mt-1">
           {error.status} {error.errorCode}: {error.message}
-        </p>
-        <p className="text-xs text-gray-500 mt-3">
-          Make sure the backend is running on http://localhost:8080.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="p-8">
-      <h1 className="text-3xl font-bold mb-2">VaultKicks — Catalog</h1>
-      <p className="text-sm text-gray-600 mb-6">
-        Connected to backend. Showing {products.length} verified product
-        {products.length === 1 ? '' : 's'}.
+    <div>
+      <h1 className="text-3xl font-bold mb-2">Catalog</h1>
+      <p className="text-sm text-neutral-400 mb-8">
+        {products.length} verified product{products.length === 1 ? '' : 's'}
       </p>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {products.map((p) => (
-          <div key={p.id} className="border border-gray-200 rounded-lg p-4 bg-white shadow-sm">
+          <div
+            key={p.id}
+            className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden hover:border-neutral-700 transition-colors"
+          >
             {p.primaryImageUrl && (
-              <img
-                src={p.primaryImageUrl}
-                alt={`${p.brand} ${p.model}`}
-                className="w-full h-48 object-cover rounded mb-3 bg-gray-100"
-              />
+              <div className="aspect-[4/3] bg-neutral-800">
+                <img
+                  src={p.primaryImageUrl}
+                  alt={`${p.brand} ${p.model}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
             )}
-            <p className="text-xs uppercase tracking-wide text-gray-500">{p.brand}</p>
-            <h2 className="font-semibold text-lg leading-tight">{p.model}</h2>
-            <p className="text-sm text-gray-600">{p.colorway}</p>
-            <p className="mt-3 text-xl font-bold">
-              ₱{Number(p.basePrice).toLocaleString()}
-            </p>
-            <p className="text-xs text-gray-400 mt-2">SKU: {p.sku}</p>
+            <div className="p-5">
+              <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">
+                {p.brand}
+              </p>
+              <h2 className="font-semibold text-lg leading-tight mb-1">{p.model}</h2>
+              <p className="text-sm text-neutral-400 mb-4">{p.colorway}</p>
+              <p className="text-xl font-bold mb-2">
+                ₱{Number(p.basePrice).toLocaleString()}
+              </p>
+              <p className="text-xs text-neutral-500">SKU: {p.sku}</p>
+            </div>
           </div>
         ))}
       </div>
