@@ -16,3 +16,9 @@ spring:
     store-type: jdbc
     jdbc:
       initialize-schema: never
+
+vaultkicks:
+  payment:
+    mock:
+      success-rate: 1.0
+      seed: 42
