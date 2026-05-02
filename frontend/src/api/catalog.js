@@ -1,0 +1,19 @@
+import { api } from './client.js';
+
+/**
+ * GET /api/catalog/products
+ * Returns a paginated Spring Page<ProductSummaryResponse>.
+ */
+export function getProducts({ page = 0, size = 20, q } = {}) {
+  const query = { page, size };
+  if (q) query.q = q;
+  return api.get('/catalog/products', { query });
+}
+
+/**
+ * GET /api/catalog/products/{id}
+ * Returns ProductDetailResponse with sizeVariants + images.
+ */
+export function getProduct(id) {
+  return api.get(`/catalog/products/${id}`);
+}

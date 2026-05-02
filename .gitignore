@@ -7,3 +7,10 @@ HELP.md
 
 # Diagnostic logs from build runs
 *.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.development
+frontend/.env.production
+frontend/.env.local
