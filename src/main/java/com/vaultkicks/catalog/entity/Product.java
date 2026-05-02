@@ -49,7 +49,7 @@ public class Product extends BaseEntity {
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, name = "condition")
+    @Column(name = "product_condition", nullable = false, length = 20)
     private ProductCondition condition;
 
     @Column(name = "base_price", nullable = false, precision = 10, scale = 2)

@@ -6,14 +6,14 @@ CREATE TABLE products (
     model VARCHAR(150) NOT NULL,
     colorway VARCHAR(150),
     description TEXT,
-    `condition` VARCHAR(20) NOT NULL,
+    product_condition VARCHAR(20) NOT NULL,
     base_price DECIMAL(10, 2) NOT NULL,
     verification_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     CONSTRAINT uq_products_sku UNIQUE (sku),
-    CONSTRAINT chk_products_condition CHECK (`condition` IN ('NEW', 'LIKE_NEW', 'GENTLY_USED')),
+    CONSTRAINT chk_products_condition CHECK (product_condition IN ('NEW', 'LIKE_NEW', 'GENTLY_USED')),
     CONSTRAINT chk_products_verification CHECK (verification_status IN ('PENDING', 'AUTHENTIC_VERIFIED', 'REJECTED')),
     CONSTRAINT chk_products_base_price CHECK (base_price >= 0)
 );

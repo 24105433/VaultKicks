@@ -2,7 +2,7 @@
 -- These products are pre-verified so they appear in public listing immediately.
 -- Do not deploy V4 to production — production starts with empty catalog.
 
-INSERT INTO products (id, sku, brand, model, colorway, description, `condition`, base_price, verification_status, active, created_at, updated_at)
+INSERT INTO products (id, sku, brand, model, colorway, description, product_condition, base_price, verification_status, active, created_at, updated_at)
 VALUES
     ('11111111-1111-1111-1111-111111111111', 'NK-AJ1-RB', 'Nike', 'Air Jordan 1 Retro High', 'Chicago', 'Iconic 1985 colorway, OG materials.', 'NEW', 8500.00, 'AUTHENTIC_VERIFIED', TRUE, NOW(3), NOW(3)),
     ('22222222-2222-2222-2222-222222222222', 'AD-YZY-350', 'Adidas', 'Yeezy Boost 350 V2', 'Zebra', 'Primeknit upper, BOOST midsole.', 'NEW', 12000.00, 'AUTHENTIC_VERIFIED', TRUE, NOW(3), NOW(3)),

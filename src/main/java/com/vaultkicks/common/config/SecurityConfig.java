@@ -57,8 +57,13 @@ public class SecurityConfig {
 
         http
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/logout")
-            )
+                .ignoringRequestMatchers(
+                    "/api/auth/register",
+                    "/api/auth/login",
+                     "/api/auth/logout",
+                    "/api/admin/**"   // TODO: re-enable CSRF when frontend wires up token endpoint
+    )
+)
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .maximumSessions(3)

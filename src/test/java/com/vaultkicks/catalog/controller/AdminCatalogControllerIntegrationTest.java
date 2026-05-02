@@ -1,0 +1,178 @@
+package com.vaultkicks.catalog.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vaultkicks.auth.entity.User;
+import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.catalog.dto.admin.*;
+import com.vaultkicks.common.enums.ProductCondition;
+import com.vaultkicks.common.enums.UserRole;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Tests use the H2 test profile with V4 seed data already applied.
+ * The test database has admin user implicitly registered via the test setup.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+@DisplayName("Admin catalog endpoints + verification workflow")
+class AdminCatalogControllerIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private Cookie loginAsAdmin() throws Exception {
+        // Register admin user directly in DB
+        User admin = User.builder()
+            .email("admin@vk.com")
+            .passwordHash(passwordEncoder.encode("AdminP@ss123"))
+            .role(UserRole.ADMIN)
+            .firstName("Admin")
+            .lastName("Test")
+            .active(true)
+            .build();
+        try {
+            Field idField = User.class.getSuperclass().getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(admin, UUID.randomUUID());
+            Field createdAtField = User.class.getSuperclass().getDeclaredField("createdAt");
+            createdAtField.setAccessible(true);
+            createdAtField.set(admin, LocalDateTime.now());
+        } catch (Exception e) { throw new RuntimeException(e); }
+        userRepository.save(admin);
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("email", "admin@vk.com")
+                .param("password", "AdminP@ss123"))
+            .andExpect(status().isOk())
+            .andReturn();
+        return result.getResponse().getCookie("JSESSIONID");
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-1: unauthenticated POST /api/admin/products returns 401")
+    void unauthenticatedReturns401() throws Exception {
+        CreateProductRequest req = new CreateProductRequest(
+            "TEST-001", "TestBrand", "TestModel", "Black", "desc",
+            ProductCondition.NEW, new BigDecimal("100.00"));
+
+        mockMvc.perform(post("/api/admin/products")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-2: admin can create new product (status=PENDING)")
+    void adminCreatesProductWithPendingStatus() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        CreateProductRequest req = new CreateProductRequest(
+            "TEST-NEW-001", "TestBrand", "TestModel", "Black", "Test description",
+            ProductCondition.NEW, new BigDecimal("9999.99"));
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.sku").value("TEST-NEW-001"))
+            .andExpect(jsonPath("$.verificationStatus").value("PENDING"))
+            .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-3: duplicate SKU returns 400")
+    void duplicateSkuReturns400() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        // V4 seed has 'NK-AJ1-RB' already
+        CreateProductRequest req = new CreateProductRequest(
+            "NK-AJ1-RB", "AnotherBrand", "AnotherModel", "Red", "dup",
+            ProductCondition.NEW, new BigDecimal("100.00"));
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-4: verification workflow PENDING → AUTHENTIC_VERIFIED")
+    void verifyChangesStatusToVerified() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        // V4 seed has Dunk Panda (44444444-...) in PENDING state
+        VerifyProductRequest req = new VerifyProductRequest("Looks legit");
+
+        mockMvc.perform(post("/api/admin/products/44444444-4444-4444-4444-444444444444/verify")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.verificationStatus").value("AUTHENTIC_VERIFIED"));
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-5: rejection workflow PENDING → REJECTED with mandatory reason")
+    void rejectRequiresReason() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        RejectProductRequest emptyReason = new RejectProductRequest("");
+
+        mockMvc.perform(post("/api/admin/products/44444444-4444-4444-4444-444444444444/reject")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(emptyReason)))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("TC-ADM-CAT-6: admin can see PENDING products in list (vs public hides them)")
+    void adminSeesAllProductsIncludingPending() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        // V4 seed has 4 products total (3 verified + 1 PENDING)
+        mockMvc.perform(get("/api/admin/products").cookie(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(4));
+    }
+}
