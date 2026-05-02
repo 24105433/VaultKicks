@@ -19,12 +19,7 @@ export default function ProductCard({ product }) {
             No image
           </div>
         )}
-        {product.verificationStatus === 'AUTHENTIC_VERIFIED' && (
-          <div className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 bg-green-950 border border-green-800 rounded-full text-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-            <span className="text-green-300 font-medium tracking-wide">VERIFIED</span>
-          </div>
-        )}
+        
       </div>
       <div className="p-5">
         <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">
