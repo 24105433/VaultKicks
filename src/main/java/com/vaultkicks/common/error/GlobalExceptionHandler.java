@@ -1,6 +1,10 @@
 package com.vaultkicks.common.error;
 
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
+import com.vaultkicks.common.exception.EmptyCartException;
+import com.vaultkicks.common.exception.IdempotencyConflictException;
+import com.vaultkicks.common.exception.InsufficientStockException;
+import com.vaultkicks.common.exception.OrderNotPayableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,7 +17,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestControllerAdvice
 @Slf4j
@@ -58,6 +65,41 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotFound(
             ResourceNotFoundException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(EmptyCartException.class)
+    public ResponseEntity<ErrorResponse> handleEmptyCart(EmptyCartException ex, HttpServletRequest request) {
+        log.warn("Checkout attempted with empty cart [path={}]", request.getRequestURI());
+        return build(HttpStatus.BAD_REQUEST, "EMPTY_CART", ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<Map<String, Object>> handleInsufficientStock(
+            InsufficientStockException ex, HttpServletRequest request) {
+        log.warn("Insufficient stock at checkout [path={}, problemCount={}]",
+                request.getRequestURI(), ex.getProblems().size());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("errorCode", "INSUFFICIENT_STOCK");
+        body.put("message", ex.getMessage());
+        body.put("path", request.getRequestURI());
+        body.put("problems", ex.getProblems());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ErrorResponse> handleIdempotencyConflict(
+            IdempotencyConflictException ex, HttpServletRequest request) {
+        log.warn("Idempotency conflict [path={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(OrderNotPayableException.class)
+    public ResponseEntity<ErrorResponse> handleOrderNotPayable(
+            OrderNotPayableException ex, HttpServletRequest request) {
+        log.warn("Order not payable [path={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.CONFLICT, "ORDER_NOT_PAYABLE", ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(Exception.class)

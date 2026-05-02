@@ -1,0 +1,43 @@
+package com.vaultkicks.orders.dto;
+
+import com.vaultkicks.common.enums.OrderStatus;
+import com.vaultkicks.common.enums.PaymentStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+public record OrderDetailResponse(
+        UUID id,
+        OrderStatus status,
+        BigDecimal totalAmount,
+        LocalDateTime createdAt,
+        LocalDateTime paidAt,
+        List<OrderItemDetail> items,
+        List<PaymentAttempt> payments
+) {
+
+    public record OrderItemDetail(
+            UUID id,
+            UUID sizeVariantId,
+            UUID productId,
+            String productSku,
+            String productBrand,
+            String productModel,
+            String productColorway,
+            String sizeLabel,
+            String primaryImageUrl,
+            int quantity,
+            BigDecimal unitPriceAtPurchase,
+            BigDecimal lineTotal
+    ) {}
+
+    public record PaymentAttempt(
+            UUID id,
+            PaymentStatus status,
+            BigDecimal amount,
+            String mockTransactionId,
+            LocalDateTime createdAt
+    ) {}
+}

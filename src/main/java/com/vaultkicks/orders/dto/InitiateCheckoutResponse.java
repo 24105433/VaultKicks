@@ -1,0 +1,15 @@
+package com.vaultkicks.orders.dto;
+
+import com.vaultkicks.common.enums.OrderStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+public record InitiateCheckoutResponse(
+        UUID orderId,
+        OrderStatus status,
+        BigDecimal totalAmount,
+        LocalDateTime reservationExpiresAt,
+        UUID idempotencyKey
+) {}
