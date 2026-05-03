@@ -64,7 +64,8 @@ public class SecurityConfig {
                     "/api/admin/**",
                     "/api/cart/**",
                     "/api/checkout/**",
-                    "/api/orders/**"
+                    "/api/orders/**",
+                    "/api/addresses/**"
                 )
             )
             .sessionManagement(session -> session
@@ -78,6 +79,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/cart/**").authenticated()
                 .requestMatchers("/api/checkout/**").authenticated()
                 .requestMatchers("/api/orders/**").authenticated()
+                .requestMatchers("/api/addresses/**").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )

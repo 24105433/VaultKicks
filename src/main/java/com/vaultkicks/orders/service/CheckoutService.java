@@ -1,5 +1,7 @@
 package com.vaultkicks.orders.service;
 
+import com.vaultkicks.address.entity.Address;
+import com.vaultkicks.address.service.AddressService;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.cart.entity.Cart;
@@ -64,6 +66,7 @@ public class CheckoutService {
     private final ReservationRepository reservationRepository;
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
+    private final AddressService addressService;
     private final MockPaymentService paymentService;
 
     /**
@@ -71,7 +74,7 @@ public class CheckoutService {
      * clears the cart. Idempotent on (idempotencyKey).
      */
     public InitiateCheckoutResponse initiateCheckout(
-            String userEmail, UUID idempotencyKey, String shippingAddress) {
+            String userEmail, UUID idempotencyKey, UUID addressId) {
         User user = loadUser(userEmail);
 
         // Idempotency check FIRST — before any locks.
@@ -88,6 +91,9 @@ public class CheckoutService {
                     userEmail, idempotencyKey, existingOrder.getId());
             return toInitiateResponse(existingOrder);
         }
+
+        Address address = addressService.requireOwnedAddress(userEmail, addressId);
+        String shippingAddressSnapshot = AddressService.formatSnapshot(address);
 
         // Load cart (with items + variants eagerly — see CartRepository @EntityGraph).
         Cart cart = cartRepository.findByUserId(user.getId())
@@ -106,7 +112,7 @@ public class CheckoutService {
                 .user(user)
                 .status(OrderStatus.PENDING_PAYMENT)
                 .totalAmount(BigDecimal.ZERO)   // recomputed below
-                .shippingAddressSnapshot(shippingAddress)
+                .shippingAddressSnapshot(shippingAddressSnapshot)
                 .idempotencyKey(idempotencyKey)
                 .items(new HashSet<>())
                 .reservations(new HashSet<>())

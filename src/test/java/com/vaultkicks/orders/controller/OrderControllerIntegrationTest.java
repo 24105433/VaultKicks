@@ -1,6 +1,8 @@
 package com.vaultkicks.orders.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vaultkicks.address.entity.Address;
+import com.vaultkicks.address.repository.AddressRepository;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.cart.dto.AddCartItemRequest;
@@ -36,9 +38,6 @@ class OrderControllerIntegrationTest {
 
     private static final String VERIFIED_VARIANT_ID = "a1000001-1111-1111-1111-111111111102";
 
-    private static final String VALID_CHECKOUT_BODY =
-            "{\"shippingAddress\":\"123 Test St, Quezon City, NCR 1100\"}";
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -50,6 +49,9 @@ class OrderControllerIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AddressRepository addressRepository;
 
     private Cookie loginAs(String email) throws Exception {
         User customer = User.builder()
@@ -81,7 +83,7 @@ class OrderControllerIntegrationTest {
         return result.getResponse().getCookie("JSESSIONID");
     }
 
-    private String createOrderForUser(Cookie session) throws Exception {
+    private String createOrderForUser(Cookie session, String userEmail) throws Exception {
         // Add an item, then initiate checkout.
         AddCartItemRequest req = new AddCartItemRequest(UUID.fromString(VERIFIED_VARIANT_ID), 1);
         mockMvc.perform(post("/api/cart/items")
@@ -90,11 +92,26 @@ class OrderControllerIntegrationTest {
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated());
 
+        User u = userRepository.findByEmail(userEmail).orElseThrow();
+        UUID addressId = addressRepository.save(Address.builder()
+                        .user(u)
+                        .recipientName("Order Ship To")
+                        .phone("+639171234567")
+                        .addressLine1("123 Test St")
+                        .city("Quezon City")
+                        .province("NCR")
+                        .zipCode("1100")
+                        .country("PH")
+                        .isDefault(true)
+                        .build())
+                .getId();
+        String checkoutBody = "{\"addressId\":\"" + addressId + "\"}";
+
         MvcResult initiate = mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(VALID_CHECKOUT_BODY))
+                        .content(checkoutBody))
                 .andExpect(status().isCreated())
                 .andReturn();
 
@@ -125,7 +142,7 @@ class OrderControllerIntegrationTest {
     @DisplayName("TC-ORD-3: GET /api/orders returns customer's orders newest first")
     void orderHistoryAfterCheckout() throws Exception {
         Cookie session = loginAs("orders-test-history@vk.com");
-        String orderId = createOrderForUser(session);
+        String orderId = createOrderForUser(session, "orders-test-history@vk.com");
 
         mockMvc.perform(get("/api/orders").cookie(session))
                 .andExpect(status().isOk())
@@ -139,7 +156,7 @@ class OrderControllerIntegrationTest {
     @DisplayName("TC-ORD-4: GET /api/orders/{id} returns full detail")
     void orderDetail() throws Exception {
         Cookie session = loginAs("orders-test-detail@vk.com");
-        String orderId = createOrderForUser(session);
+        String orderId = createOrderForUser(session, "orders-test-detail@vk.com");
 
         mockMvc.perform(get("/api/orders/" + orderId).cookie(session))
                 .andExpect(status().isOk())
@@ -165,7 +182,7 @@ class OrderControllerIntegrationTest {
     @DisplayName("TC-ORD-6: customer A cannot see customer B's order (returns 404 not 403)")
     void cannotSeeOtherCustomerOrder() throws Exception {
         Cookie sessionA = loginAs("orders-test-a@vk.com");
-        String orderIdA = createOrderForUser(sessionA);
+        String orderIdA = createOrderForUser(sessionA, "orders-test-a@vk.com");
 
         Cookie sessionB = loginAs("orders-test-b@vk.com");
 
