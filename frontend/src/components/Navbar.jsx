@@ -53,9 +53,12 @@ export default function Navbar() {
           )}
           {status === 'authenticated' ? (
             <>
-              <span className="text-sm text-neutral-400 hidden sm:inline">
-                Hi, {user?.firstName || user?.email}
-              </span>
+              <Link
+                to="/profile"
+                className="text-sm text-neutral-400 hover:text-white transition-colors hidden sm:inline"
+              >
+                {user?.firstName || user?.email}
+              </Link>
               <button
                 onClick={handleLogout}
                 className="text-sm text-neutral-400 hover:text-white transition-colors"

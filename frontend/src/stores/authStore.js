@@ -52,5 +52,14 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
+  refreshUser: async () => {
+    try {
+      const user = await authApi.getMe();
+      set({ user });
+    } catch {
+      // silent — caller already saw the success
+    }
+  },
+
   isAdmin: () => get().user?.role === 'ADMIN',
 }));

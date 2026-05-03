@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CartAddedPage from './pages/CartAddedPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 
 export default function App() {
   const status = useAuthStore((s) => s.status);
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/cart/added/:itemId" element={<CartAddedPage />} />
           <Route path="*" element={<HomePage />} />
         </Route>
