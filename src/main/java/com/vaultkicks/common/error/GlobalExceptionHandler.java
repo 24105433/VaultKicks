@@ -2,6 +2,7 @@ package com.vaultkicks.common.error;
 
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
 import com.vaultkicks.common.exception.EmptyCartException;
+import com.vaultkicks.common.exception.InvalidCurrentPasswordException;
 import com.vaultkicks.common.exception.IdempotencyConflictException;
 import com.vaultkicks.common.exception.InsufficientStockException;
 import com.vaultkicks.common.exception.OrderNotPayableException;
@@ -37,6 +38,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleWeakPassword(
             WeakPasswordException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "WEAK_PASSWORD", ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(InvalidCurrentPasswordException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCurrentPassword(
+            InvalidCurrentPasswordException ex, HttpServletRequest request) {
+        log.warn("Invalid current password supplied during change-password [path={}]",
+                request.getRequestURI());
+        return build(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD",
+                "Current password is incorrect", request, null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

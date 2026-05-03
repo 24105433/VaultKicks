@@ -2,6 +2,7 @@ package com.vaultkicks.auth.service;
 
 import com.vaultkicks.auth.dto.RegisterRequest;
 import com.vaultkicks.auth.entity.User;
+import com.vaultkicks.auth.mapper.UserMapper;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.common.enums.UserRole;
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
@@ -31,6 +32,9 @@ class AuthServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private UserMapper userMapper;
+
     private PasswordEncoder passwordEncoder;
     private AuthService authService;
 
@@ -38,7 +42,7 @@ class AuthServiceTest {
     void setUp() {
         // Use real BCrypt (not mocked) so we can verify hash format.
         passwordEncoder = new BCryptPasswordEncoder(12);
-        authService = new AuthService(userRepository, passwordEncoder);
+        authService = new AuthService(userRepository, passwordEncoder, userMapper);
     }
 
     @Test

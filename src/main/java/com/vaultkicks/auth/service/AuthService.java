@@ -1,10 +1,16 @@
 package com.vaultkicks.auth.service;
 
+import com.vaultkicks.auth.dto.ChangePasswordRequest;
 import com.vaultkicks.auth.dto.RegisterRequest;
+import com.vaultkicks.auth.dto.UpdateProfileRequest;
+import com.vaultkicks.auth.dto.UserResponse;
 import com.vaultkicks.auth.entity.User;
+import com.vaultkicks.auth.mapper.UserMapper;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.common.enums.UserRole;
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
+import com.vaultkicks.common.exception.InvalidCurrentPasswordException;
+import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +25,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserMapper userMapper;
 
     /**
      * Registers a new customer account.
@@ -56,6 +63,32 @@ public class AuthService {
         User saved = userRepository.save(user);
         log.info("User registered successfully [id={}, email={}]", saved.getId(), saved.getEmail());
         return saved;
+    }
+
+    @Transactional
+    public UserResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
+        User user = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        user.setFirstName(request.firstName().trim());
+        user.setLastName(request.lastName().trim());
+        user.setPhoneNumber(request.phone().trim());
+        user = userRepository.save(user);
+        log.info("Profile updated [userId={}]", user.getId());
+        return userMapper.toResponse(user);
+    }
+
+    @Transactional
+    public void changePassword(String currentEmail, ChangePasswordRequest request) {
+        User user = userRepository.findByEmail(currentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidCurrentPasswordException();
+        }
+        validatePassword(request.newPassword());
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        log.info("Password changed [userId={}]", user.getId());
     }
 
     private String normalizeEmail(String raw) {

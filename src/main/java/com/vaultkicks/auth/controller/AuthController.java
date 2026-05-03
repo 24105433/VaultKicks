@@ -1,7 +1,9 @@
 package com.vaultkicks.auth.controller;
 
+import com.vaultkicks.auth.dto.ChangePasswordRequest;
 import com.vaultkicks.auth.dto.CurrentUserResponse;
 import com.vaultkicks.auth.dto.RegisterRequest;
+import com.vaultkicks.auth.dto.UpdateProfileRequest;
 import com.vaultkicks.auth.dto.UserResponse;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.mapper.UserMapper;
@@ -12,9 +14,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,5 +66,23 @@ public class AuthController {
             user.getRole(),
             user.isActive()
         ));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserResponse> updateProfile(
+            @Valid @RequestBody UpdateProfileRequest request,
+            Authentication authentication) {
+        UserResponse body = authService.updateProfile(authentication.getName(), request);
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/change-password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication) {
+        authService.changePassword(authentication.getName(), request);
+        return ResponseEntity.noContent().build();
     }
 }

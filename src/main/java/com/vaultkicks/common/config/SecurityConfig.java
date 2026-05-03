@@ -61,6 +61,8 @@ public class SecurityConfig {
                     "/api/auth/register",
                     "/api/auth/login",
                     "/api/auth/logout",
+                    "/api/auth/me",
+                    "/api/auth/change-password",
                     "/api/admin/**",
                     "/api/cart/**",
                     "/api/checkout/**",
