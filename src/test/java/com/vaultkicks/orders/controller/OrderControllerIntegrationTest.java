@@ -36,6 +36,9 @@ class OrderControllerIntegrationTest {
 
     private static final String VERIFIED_VARIANT_ID = "a1000001-1111-1111-1111-111111111102";
 
+    private static final String VALID_CHECKOUT_BODY =
+            "{\"shippingAddress\":\"123 Test St, Quezon City, NCR 1100\"}";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -89,7 +92,9 @@ class OrderControllerIntegrationTest {
 
         MvcResult initiate = mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andReturn();
 

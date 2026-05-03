@@ -70,7 +70,8 @@ public class CheckoutService {
      * Customer initiates checkout. Reserves stock, creates a PENDING_PAYMENT order,
      * clears the cart. Idempotent on (idempotencyKey).
      */
-    public InitiateCheckoutResponse initiateCheckout(String userEmail, UUID idempotencyKey) {
+    public InitiateCheckoutResponse initiateCheckout(
+            String userEmail, UUID idempotencyKey, String shippingAddress) {
         User user = loadUser(userEmail);
 
         // Idempotency check FIRST — before any locks.
@@ -105,6 +106,7 @@ public class CheckoutService {
                 .user(user)
                 .status(OrderStatus.PENDING_PAYMENT)
                 .totalAmount(BigDecimal.ZERO)   // recomputed below
+                .shippingAddressSnapshot(shippingAddress)
                 .idempotencyKey(idempotencyKey)
                 .items(new HashSet<>())
                 .reservations(new HashSet<>())

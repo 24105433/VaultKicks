@@ -84,6 +84,7 @@ public class OrderService {
                 order.getId(),
                 order.getStatus(),
                 order.getTotalAmount(),
+                order.getShippingAddressSnapshot(),
                 order.getCreatedAt(),
                 order.getPaidAt(),
                 items,

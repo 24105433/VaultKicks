@@ -12,6 +12,7 @@ public record OrderDetailResponse(
         UUID id,
         OrderStatus status,
         BigDecimal totalAmount,
+        String shippingAddress,
         LocalDateTime createdAt,
         LocalDateTime paidAt,
         List<OrderItemDetail> items,

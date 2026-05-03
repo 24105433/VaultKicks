@@ -37,6 +37,9 @@ class CheckoutControllerIntegrationTest {
     private static final String VERIFIED_VARIANT_ID = "a1000001-1111-1111-1111-111111111102"; // AJ1 US 9
     private static final String PENDING_VARIANT_ID = "a4000004-4444-4444-4444-444444444401";  // Dunk Panda US 9
 
+    private static final String VALID_CHECKOUT_BODY =
+            "{\"shippingAddress\":\"123 Test St, Quezon City, NCR 1100\"}";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -96,7 +99,9 @@ class CheckoutControllerIntegrationTest {
     @DisplayName("TC-CHK-1: unauthenticated POST /api/checkout/initiate returns 401")
     void unauthenticatedReturns401() throws Exception {
         mockMvc.perform(post("/api/checkout/initiate")
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -104,7 +109,10 @@ class CheckoutControllerIntegrationTest {
     @DisplayName("TC-CHK-2: missing Idempotency-Key header returns 400")
     void missingIdempotencyKeyReturns400() throws Exception {
         Cookie session = loginAsCustomer();
-        mockMvc.perform(post("/api/checkout/initiate").cookie(session))
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isBadRequest());
     }
 
@@ -114,7 +122,9 @@ class CheckoutControllerIntegrationTest {
         Cookie session = loginAsCustomer();
         mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", "not-a-uuid"))
+                        .header("Idempotency-Key", "not-a-uuid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isBadRequest());
     }
 
@@ -124,7 +134,9 @@ class CheckoutControllerIntegrationTest {
         Cookie session = loginAsCustomer();
         mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("EMPTY_CART"));
     }
@@ -137,7 +149,9 @@ class CheckoutControllerIntegrationTest {
 
         mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.orderId").exists())
                 .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
@@ -154,7 +168,9 @@ class CheckoutControllerIntegrationTest {
 
         MvcResult first = mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", idemKey))
+                        .header("Idempotency-Key", idemKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andReturn();
         String firstBody = first.getResponse().getContentAsString();
@@ -163,7 +179,9 @@ class CheckoutControllerIntegrationTest {
         // Replay with same key. Response must reference the same order.
         mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", idemKey))
+                        .header("Idempotency-Key", idemKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.orderId").value(firstOrderId));
     }
@@ -192,7 +210,9 @@ class CheckoutControllerIntegrationTest {
 
         MvcResult initiate = mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", idemKey))
+                        .header("Idempotency-Key", idemKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andReturn();
         String orderId = objectMapper.readTree(initiate.getResponse().getContentAsString())
@@ -215,7 +235,9 @@ class CheckoutControllerIntegrationTest {
 
         MvcResult initiate = mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", idemKey))
+                        .header("Idempotency-Key", idemKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated())
                 .andReturn();
         String orderId = objectMapper.readTree(initiate.getResponse().getContentAsString())
@@ -249,12 +271,27 @@ class CheckoutControllerIntegrationTest {
 
         mockMvc.perform(post("/api/checkout/initiate")
                         .cookie(session)
-                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CHECKOUT_BODY))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(get("/api/cart").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.totalItemCount").value(0));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-12: blank shipping address returns 400 VALIDATION_FAILED")
+    void initiate_blankShippingAddress_returns400() throws Exception {
+        Cookie session = loginAsCustomer();
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shippingAddress\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
     }
 }

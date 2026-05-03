@@ -64,6 +64,9 @@ public class Order extends BaseEntity {
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
+    @Column(name = "shipping_address_snapshot", nullable = false, length = 500)
+    private String shippingAddressSnapshot;
+
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "idempotency_key", nullable = false, length = 36, unique = true, columnDefinition = "CHAR(36)")
     private UUID idempotencyKey;
