@@ -1,18 +1,11 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
 
 export default function Navbar() {
   const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
   const cartCount = useCartStore((s) => s.totalItemCount);
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-  };
 
   const navLinkClass = ({ isActive }) =>
     `text-sm font-medium transition-colors ${
@@ -36,35 +29,34 @@ export default function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-4">
-          {status === 'authenticated' && (
-            <Link
-              to="/cart"
-              className="relative text-sm text-neutral-400 hover:text-white transition-colors"
-              aria-label="Cart"
-            >
-              Cart
-              {cartCount > 0 && (
-                <span className="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center bg-white text-black text-xs font-semibold rounded-full">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
-          )}
+        <div className="flex items-center gap-5">
           {status === 'authenticated' ? (
             <>
-              <Link
+              <NavLink
                 to="/profile"
-                className="text-sm text-neutral-400 hover:text-white transition-colors hidden sm:inline"
+                className={({ isActive }) =>
+                  `text-sm transition-colors ${
+                    isActive ? 'text-white' : 'text-neutral-400 hover:text-white'
+                  }`
+                }
               >
                 {user?.firstName || user?.email}
-              </Link>
-              <button
-                onClick={handleLogout}
-                className="text-sm text-neutral-400 hover:text-white transition-colors"
+              </NavLink>
+              <NavLink to="/orders" className={navLinkClass}>
+                Orders
+              </NavLink>
+              <Link
+                to="/cart"
+                className="relative text-sm text-neutral-400 hover:text-white transition-colors"
+                aria-label="Cart"
               >
-                Logout
-              </button>
+                Cart
+                {cartCount > 0 && (
+                  <span className="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center bg-white text-black text-xs font-semibold rounded-full">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
             </>
           ) : (
             <>

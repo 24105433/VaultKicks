@@ -15,6 +15,8 @@ import CheckoutPaymentPage from './pages/CheckoutPaymentPage.jsx';
 import CheckoutSuccessPage from './pages/CheckoutSuccessPage.jsx';
 import CheckoutFailedPage from './pages/CheckoutFailedPage.jsx';
 import CheckoutExpiredPage from './pages/CheckoutExpiredPage.jsx';
+import OrdersPage from './pages/OrdersPage.jsx';
+import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 
 export default function App() {
@@ -57,6 +59,8 @@ export default function App() {
           <Route path="/checkout/success/:orderId" element={<CheckoutSuccessPage />} />
           <Route path="/checkout/failed/:orderId" element={<CheckoutFailedPage />} />
           <Route path="/checkout/expired/:orderId" element={<CheckoutExpiredPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:orderId" element={<OrderDetailPage />} />
           <Route path="*" element={<HomePage />} />
         </Route>
       </Routes>

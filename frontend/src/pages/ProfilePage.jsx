@@ -8,7 +8,9 @@ import AddressesSection from '../components/profile/AddressesSection.jsx';
 
 export default function ProfilePage() {
   const status = useAuthStore((s) => s.status);
+  const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
   const [searchParams] = useSearchParams();
   const fromCheckout = searchParams.get('reason') === 'checkout';
 
@@ -38,6 +40,13 @@ export default function ProfilePage() {
   if (status !== 'authenticated') {
     return <p className="text-neutral-400">Loading…</p>;
   }
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await logout();
+    navigate('/');
+  };
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -76,6 +85,17 @@ export default function ProfilePage() {
       <AccountInfoSection />
       <ChangePasswordSection />
       <AddressesSection />
+
+      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 mb-6 text-center">
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50"
+        >
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </button>
+      </div>
     </div>
   );
 }
