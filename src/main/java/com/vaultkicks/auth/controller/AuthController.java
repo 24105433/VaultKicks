@@ -1,7 +1,7 @@
 package com.vaultkicks.auth.controller;
 
 import com.vaultkicks.auth.dto.ChangePasswordRequest;
-import com.vaultkicks.auth.dto.CurrentUserResponse;
+
 import com.vaultkicks.auth.dto.RegisterRequest;
 import com.vaultkicks.auth.dto.UpdateProfileRequest;
 import com.vaultkicks.auth.dto.UserResponse;
@@ -49,7 +49,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<CurrentUserResponse> me(Authentication authentication) {
+    public ResponseEntity<UserResponse> me(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -58,14 +58,7 @@ public class AuthController {
         User user = userRepository.findByEmail(email)
             .orElseThrow(() -> new IllegalStateException("Authenticated user not in database: " + email));
 
-        return ResponseEntity.ok(new CurrentUserResponse(
-            user.getId(),
-            user.getEmail(),
-            user.getFirstName(),
-            user.getLastName(),
-            user.getRole(),
-            user.isActive()
-        ));
+        return ResponseEntity.ok(userMapper.toResponse(user));
     }
 
     @PutMapping("/me")
