@@ -10,6 +10,11 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CartAddedPage from './pages/CartAddedPage.jsx';
+import CheckoutReviewPage from './pages/CheckoutReviewPage.jsx';
+import CheckoutPaymentPage from './pages/CheckoutPaymentPage.jsx';
+import CheckoutSuccessPage from './pages/CheckoutSuccessPage.jsx';
+import CheckoutFailedPage from './pages/CheckoutFailedPage.jsx';
+import CheckoutExpiredPage from './pages/CheckoutExpiredPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 
 export default function App() {
@@ -47,6 +52,11 @@ export default function App() {
           <Route path="/cart" element={<CartPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/cart/added/:itemId" element={<CartAddedPage />} />
+          <Route path="/checkout/review" element={<CheckoutReviewPage />} />
+          <Route path="/checkout/payment/:orderId" element={<CheckoutPaymentPage />} />
+          <Route path="/checkout/success/:orderId" element={<CheckoutSuccessPage />} />
+          <Route path="/checkout/failed/:orderId" element={<CheckoutFailedPage />} />
+          <Route path="/checkout/expired/:orderId" element={<CheckoutExpiredPage />} />
           <Route path="*" element={<HomePage />} />
         </Route>
       </Routes>

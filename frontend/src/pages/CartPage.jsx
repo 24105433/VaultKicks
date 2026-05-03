@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
+import { listAddresses } from '../api/addresses.js';
 import { formatPeso } from '../utils/formatters.js';
 
 const MAX_QTY_PER_ITEM = 10;
@@ -16,6 +17,26 @@ export default function CartPage() {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const remove = useCartStore((s) => s.remove);
   const navigate = useNavigate();
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [genericError, setGenericError] = useState(null);
+
+  const handleCheckout = async () => {
+    if (checkingOut) return;
+    setCheckingOut(true);
+    setGenericError(null);
+    try {
+      const addresses = await listAddresses();
+      if (addresses.length === 0) {
+        navigate('/profile?reason=checkout', { replace: false });
+      } else {
+        navigate('/checkout/review');
+      }
+    } catch (e) {
+      setGenericError(e.message || 'Could not start checkout. Please try again.');
+    } finally {
+      setCheckingOut(false);
+    }
+  };
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
@@ -70,7 +91,7 @@ export default function CartPage() {
               <span className="text-neutral-400">Shipping</span>
               <span className="text-neutral-500">
                 {/* TODO: F-future — compute real shipping fee */}
-                Calculated at checkout
+                Free (MVP)
               </span>
             </div>
           </div>
@@ -80,13 +101,18 @@ export default function CartPage() {
               <span className="text-lg">{formatPeso(totalPrice)}</span>
             </div>
           </div>
+          {genericError && (
+            <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-3 py-2 mb-4">
+              {genericError}
+            </p>
+          )}
           <button
             type="button"
-            disabled
-            className="btn-primary w-full !cursor-not-allowed !opacity-50"
-            title="Checkout coming in F5"
+            onClick={handleCheckout}
+            disabled={checkingOut || cartLoading}
+            className="btn-primary w-full"
           >
-            Checkout (coming in F5)
+            {checkingOut ? 'Loading…' : 'Continue to checkout'}
           </button>
           <Link to="/catalog" className="block text-center text-sm text-neutral-400 hover:text-white mt-4">
             Continue shopping
