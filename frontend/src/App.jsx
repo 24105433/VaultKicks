@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore.js';
 import { useCartStore } from './stores/cartStore.js';
 import AppLayout from './components/AppLayout.jsx';
@@ -18,6 +18,13 @@ import CheckoutExpiredPage from './pages/CheckoutExpiredPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import RequireRole from './routes/RequireRole.jsx';
+import AdminLayout from './components/admin/AdminLayout.jsx';
+import AdminProductsPage from './pages/admin/AdminProductsPage.jsx';
+import AdminProductCreatePage from './pages/admin/AdminProductCreatePage.jsx';
+import AdminProductEditPage from './pages/admin/AdminProductEditPage.jsx';
+import AdminVerificationPage from './pages/admin/AdminVerificationPage.jsx';
+import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx';
 
 export default function App() {
   const status = useAuthStore((s) => s.status);
@@ -45,6 +52,21 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route
+          path="/admin"
+          element={
+            <RequireRole role="ADMIN">
+              <AdminLayout />
+            </RequireRole>
+          }
+        >
+          <Route index element={<Navigate to="/admin/products" replace />} />
+          <Route path="products" element={<AdminProductsPage />} />
+          <Route path="products/new" element={<AdminProductCreatePage />} />
+          <Route path="products/:id/edit" element={<AdminProductEditPage />} />
+          <Route path="verification" element={<AdminVerificationPage />} />
+          <Route path="orders" element={<AdminOrdersPage />} />
+        </Route>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/catalog" element={<CatalogPage />} />
