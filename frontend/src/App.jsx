@@ -24,6 +24,7 @@ import AdminProductsPage from './pages/admin/AdminProductsPage.jsx';
 import AdminProductCreatePage from './pages/admin/AdminProductCreatePage.jsx';
 import AdminProductEditPage from './pages/admin/AdminProductEditPage.jsx';
 import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx';
+import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage.jsx';
 
 export default function App() {
   const status = useAuthStore((s) => s.status);
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="products/new" element={<AdminProductCreatePage />} />
           <Route path="products/:id/edit" element={<AdminProductEditPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
+          <Route path="orders/:id" element={<AdminOrderDetailPage />} />
         </Route>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />

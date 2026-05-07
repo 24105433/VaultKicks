@@ -46,7 +46,7 @@ public class OrderService {
             // Don't leak existence to other users — same response as not-found.
             throw new ResourceNotFoundException("Order not found: " + orderId);
         }
-        return toDetail(order);
+        return toDetailResponse(order);
     }
 
     // ---------- Helpers ----------
@@ -69,7 +69,9 @@ public class OrderService {
         );
     }
 
-    private OrderDetailResponse toDetail(Order order) {
+    // Public so AdminOrderService can reuse the same detail-mapping logic
+    // without duplicating it (admin endpoints skip the ownership check).
+    public OrderDetailResponse toDetailResponse(Order order) {
         List<OrderDetailResponse.OrderItemDetail> items = order.getItems().stream()
                 .map(this::toItemDetail)
                 .sorted(Comparator.comparing(OrderDetailResponse.OrderItemDetail::productSku))

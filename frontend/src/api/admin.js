@@ -51,3 +51,17 @@ export function addImage(productId, payload) {
 export function removeImage(productId, imageId) {
   return api.delete(`/admin/products/${productId}/images/${imageId}`);
 }
+
+// === Admin Orders ===
+
+export function listAdminOrders({ page = 0, size = 20, status, email, orderIdPrefix } = {}) {
+  const query = { page, size };
+  if (status) query.status = status;
+  if (email) query.email = email;
+  if (orderIdPrefix) query.orderIdPrefix = orderIdPrefix;
+  return api.get('/admin/orders', { query });
+}
+
+export function getAdminOrder(orderId) {
+  return api.get(`/admin/orders/${orderId}`);
+}
