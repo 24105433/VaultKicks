@@ -24,9 +24,6 @@ export default function AdminLayout() {
                 <NavLink to="/admin/products" className={sidebarLinkClass}>
                   Products
                 </NavLink>
-                <NavLink to="/admin/verification" className={sidebarLinkClass}>
-                  Verification
-                </NavLink>
                 <NavLink to="/admin/orders" className={sidebarLinkClass}>
                   Orders
                 </NavLink>

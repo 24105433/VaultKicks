@@ -166,7 +166,10 @@ export default function ProductDetailPage() {
           <p className="text-3xl font-bold mb-6">{formatPeso(displayPrice)}</p>
 
           {product.description && (
-            <p className="text-neutral-300 leading-relaxed mb-8">{product.description}</p>
+            <div className="mb-8 pb-8 border-b border-neutral-800">
+              <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">Description</p>
+              <p className="text-neutral-300 leading-relaxed whitespace-pre-line">{product.description}</p>
+            </div>
           )}
 
           <div className="mb-6">

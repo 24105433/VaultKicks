@@ -23,7 +23,6 @@ import AdminLayout from './components/admin/AdminLayout.jsx';
 import AdminProductsPage from './pages/admin/AdminProductsPage.jsx';
 import AdminProductCreatePage from './pages/admin/AdminProductCreatePage.jsx';
 import AdminProductEditPage from './pages/admin/AdminProductEditPage.jsx';
-import AdminVerificationPage from './pages/admin/AdminVerificationPage.jsx';
 import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx';
 
 export default function App() {
@@ -64,7 +63,6 @@ export default function App() {
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="products/new" element={<AdminProductCreatePage />} />
           <Route path="products/:id/edit" element={<AdminProductEditPage />} />
-          <Route path="verification" element={<AdminVerificationPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
         </Route>
         <Route element={<AppLayout />}>
