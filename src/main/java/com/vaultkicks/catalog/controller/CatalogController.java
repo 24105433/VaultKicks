@@ -29,10 +29,9 @@ public class CatalogController {
     @GetMapping("/products")
     public ResponseEntity<Page<ProductSummaryResponse>> list(
             @RequestParam(value = "q", required = false) String query,
+            @RequestParam(value = "brand", required = false) String brand,
             @PageableDefault(size = 20) Pageable pageable) {
-        Page<ProductSummaryResponse> page = (query != null && !query.isBlank())
-                ? catalogService.searchPublic(query, pageable)
-                : catalogService.listPublic(pageable);
+        Page<ProductSummaryResponse> page = catalogService.listProducts(pageable, query, brand);
         return ResponseEntity.ok(page);
     }
 

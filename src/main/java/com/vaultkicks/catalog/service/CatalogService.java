@@ -7,13 +7,16 @@ import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.VerificationStatus;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -30,21 +33,49 @@ public class CatalogService {
      * Public catalog listing — only AUTHENTIC_VERIFIED + active products (IC-03).
      */
     public Page<ProductSummaryResponse> listPublic(Pageable pageable) {
-        return productRepository
-                .findByVerificationStatusAndActive(VerificationStatus.AUTHENTIC_VERIFIED, true, pageable)
-                .map(this::toSummary);
+        return listProducts(pageable, null, null);
     }
 
     /**
      * Public product search by free-text query.
      */
     public Page<ProductSummaryResponse> searchPublic(String query, Pageable pageable) {
-        if (query == null || query.isBlank()) {
-            return listPublic(pageable);
-        }
-        return productRepository
-                .searchPurchasable(query.trim(), VerificationStatus.AUTHENTIC_VERIFIED, pageable)
-                .map(this::toSummary);
+        return listProducts(pageable, query, null);
+    }
+
+    /**
+     * Public product listing/search with optional brand filter.
+     */
+    public Page<ProductSummaryResponse> listProducts(Pageable pageable, String q, String brand) {
+        Specification<Product> spec = buildSpecification(q, brand);
+        return productRepository.findAll(spec, pageable).map(this::toSummary);
+    }
+
+    private Specification<Product> buildSpecification(String q, String brand) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isTrue(root.get("active")));
+            predicates.add(cb.equal(root.get("verificationStatus"), VerificationStatus.AUTHENTIC_VERIFIED));
+
+            if (q != null && !q.isBlank()) {
+                String pattern = "%" + q.toLowerCase().trim() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("brand")), pattern),
+                        cb.like(cb.lower(root.get("model")), pattern),
+                        cb.like(cb.lower(root.get("colorway")), pattern),
+                        cb.like(cb.lower(root.get("sku")), pattern)
+                ));
+            }
+
+            if (brand != null && !brand.isBlank()) {
+                predicates.add(cb.equal(
+                        cb.lower(root.get("brand")),
+                        brand.toLowerCase().trim()
+                ));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     /**

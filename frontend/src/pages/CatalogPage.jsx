@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getProducts } from '../api/catalog.js';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductCardSkeleton from '../components/ProductCardSkeleton.jsx';
@@ -7,6 +8,8 @@ import Pagination from '../components/Pagination.jsx';
 const PAGE_SIZE = 20;
 
 export default function CatalogPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const brandFilter = searchParams.get('brand') || '';
   const [products, setProducts] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -31,7 +34,12 @@ export default function CatalogPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getProducts({ page, size: PAGE_SIZE, q: searchQuery || undefined })
+    getProducts({
+      page,
+      size: PAGE_SIZE,
+      q: searchQuery || undefined,
+      brand: brandFilter || undefined,
+    })
       .then((response) => {
         if (cancelled) return;
         setProducts(response.content);
@@ -45,7 +53,11 @@ export default function CatalogPage() {
         setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [page, searchQuery]);
+  }, [page, searchQuery, brandFilter]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [brandFilter]);
 
   return (
     <div>
@@ -68,6 +80,22 @@ export default function CatalogPage() {
         />
       </div>
 
+      {brandFilter && (
+        <div className="mb-4 flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-neutral-800 border border-neutral-700 rounded-full text-sm">
+            Showing: <span className="font-semibold">{brandFilter}</span>
+            <button
+              type="button"
+              onClick={() => setSearchParams({})}
+              className="text-neutral-400 hover:text-white text-lg leading-none"
+              aria-label="Clear brand filter"
+            >
+              &times;
+            </button>
+          </span>
+        </div>
+      )}
+
       {error && (
         <div className="bg-red-950 border border-red-900 rounded-md p-6">
           <p className="font-semibold text-red-300">Error loading products</p>
@@ -85,11 +113,26 @@ export default function CatalogPage() {
 
       {!loading && !error && products.length === 0 && (
         <div className="py-16 text-center">
-          <p className="text-neutral-400">
-            {searchQuery
-              ? `No products match "${searchQuery}".`
-              : 'No products available.'}
-          </p>
+          {brandFilter ? (
+            <>
+              <p className="text-neutral-400 mb-4">
+                No {brandFilter} products available right now.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="text-neutral-300 hover:text-white underline"
+              >
+                Clear filter
+              </button>
+            </>
+          ) : (
+            <p className="text-neutral-400">
+              {searchQuery
+                ? `No products match "${searchQuery}".`
+                : 'No products available.'}
+            </p>
+          )}
         </div>
       )}
 

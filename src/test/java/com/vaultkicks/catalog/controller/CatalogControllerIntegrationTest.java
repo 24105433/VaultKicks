@@ -76,4 +76,13 @@ class CatalogControllerIntegrationTest {
                 .andExpect(jsonPath("$.sizeVariants[0].stockOnHand").doesNotExist())
                 .andExpect(jsonPath("$.sizeVariants[0].committedQty").doesNotExist());
     }
+
+    @Test
+    @DisplayName("TC-CAT-7: listProducts filters by brand when brand is provided")
+    void listProductsFiltersByBrandWhenBrandProvided() throws Exception {
+        mockMvc.perform(get("/api/catalog/products").param("brand", "Nike"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].brand").value("Nike"));
+    }
 }

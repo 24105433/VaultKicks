@@ -4,6 +4,18 @@ import { useAuthStore } from '../stores/authStore.js';
 import { getProducts } from '../api/catalog.js';
 import { formatPeso } from '../utils/formatters.js';
 
+const BRANDS = [
+  { name: 'Adidas', slug: 'adidas' },
+  { name: 'Asics', slug: 'asics' },
+  { name: 'Converse', slug: 'converse' },
+  { name: 'Hoka', slug: 'hoka' },
+  { name: 'New Balance', slug: 'new-balance' },
+  { name: 'Nike', slug: 'nike' },
+  { name: 'Puma', slug: 'puma' },
+  { name: 'Skechers', slug: 'skechers' },
+  { name: 'Vans', slug: 'vans' },
+];
+
 export default function HomePage() {
   const authStatus = useAuthStore((s) => s.status);
   const [featured, setFeatured] = useState([]);
@@ -47,7 +59,8 @@ export default function HomePage() {
               Step Into the Elite.
             </h1>
             <p className="text-lg text-[#6B6B6B] mb-8 leading-relaxed">
-              Every pair is authenticated by our team before it reaches you.
+              Every pair is authenticated by our team — verified secure,
+              verified authentic, verified before it reaches you.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
@@ -69,24 +82,22 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Why VaultKicks strip */}
-      <section className="px-4 lg:px-8 py-12 bg-white border-y border-[#E5DFD3]">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
-          <ValueProp
-            iconPath="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-            title="Every pair authenticated"
-            description="Each product passes our verification team before being listed."
-          />
-          <ValueProp
-            iconPath="M5 13l4 4L19 7"
-            title="Curated selection"
-            description="We carry only the most sought-after silhouettes from major brands."
-          />
-          <ValueProp
-            iconPath="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-            title="Secure transactions"
-            description="Your stock reservation locks your pair while you check out."
-          />
+      {/* Shop by brand */}
+      <section className="px-4 lg:px-8 py-16 bg-white border-y border-[#E5DFD3]">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-3xl lg:text-4xl font-bold text-[#1A1A1A] mb-2">
+              Shop by brand
+            </h2>
+            <p className="text-[#6B6B6B]">
+              Browse our verified selection from your favorite makers.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {BRANDS.map((brand) => (
+              <BrandCard key={brand.name} brand={brand} />
+            ))}
+          </div>
         </div>
       </section>
 
@@ -151,9 +162,12 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-[#E5DFD3] bg-white py-6 px-4 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center">
+        <div className="max-w-7xl mx-auto text-center space-y-1">
           <p className="text-sm text-[#6B6B6B]">
             VaultKicks · USC Computer Engineering Capstone · 2026
+          </p>
+          <p className="text-xs text-[#6B6B6B]">
+            Brand logos are property of their respective owners. Used for demonstration purposes only.
           </p>
         </div>
       </footer>
@@ -161,28 +175,24 @@ export default function HomePage() {
   );
 }
 
-function ValueProp({ iconPath, title, description }) {
+function BrandCard({ brand }) {
+  const [imgFailed, setImgFailed] = useState(false);
   return (
-    <div className="text-center">
-      <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#E8F4F6] mb-4">
-        <svg
-          className="w-6 h-6 text-[#2C9DAB]"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d={iconPath}
-          />
-        </svg>
-      </div>
-      <h3 className="font-semibold text-[#1A1A1A] mb-2">{title}</h3>
-      <p className="text-sm text-[#6B6B6B] leading-relaxed">{description}</p>
-    </div>
+    <Link
+      to={`/catalog?brand=${encodeURIComponent(brand.name)}`}
+      className="bg-white border border-[#E5DFD3] rounded-lg p-6 hover:border-[#2C9DAB] hover:shadow-md transition-all flex items-center justify-center aspect-[2/1] group"
+    >
+      {imgFailed ? (
+        <span className="text-lg font-semibold text-[#1A1A1A]">{brand.name}</span>
+      ) : (
+        <img
+          src={`/brands/${brand.slug}.svg`}
+          alt={brand.name}
+          onError={() => setImgFailed(true)}
+          className="max-h-12 max-w-[140px] w-auto object-contain group-hover:scale-105 transition-transform"
+        />
+      )}
+    </Link>
   );
 }
 
