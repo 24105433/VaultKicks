@@ -40,13 +40,13 @@ export default function RegisterPage() {
 
   return (
     <div className="max-w-md mx-auto py-12">
-      <h1 className="text-3xl font-bold mb-2">Create an account</h1>
-      <p className="text-neutral-400 mb-8">Start collecting verified kicks.</p>
+      <h1 className="text-3xl font-bold mb-2 text-ink">Create an account</h1>
+      <p className="text-ink-soft mb-8">Start collecting verified kicks.</p>
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="firstName" className="block text-sm text-neutral-300 mb-2">
+            <label htmlFor="firstName" className="block text-sm text-ink mb-2">
               First name
             </label>
             <input
@@ -58,11 +58,11 @@ export default function RegisterPage() {
               className="input-field"
             />
             {fieldError('firstName') && (
-              <p className="text-xs text-red-400 mt-1">{fieldError('firstName')}</p>
+              <p className="text-xs text-danger mt-1">{fieldError('firstName')}</p>
             )}
           </div>
           <div>
-            <label htmlFor="lastName" className="block text-sm text-neutral-300 mb-2">
+            <label htmlFor="lastName" className="block text-sm text-ink mb-2">
               Last name
             </label>
             <input
@@ -74,13 +74,13 @@ export default function RegisterPage() {
               className="input-field"
             />
             {fieldError('lastName') && (
-              <p className="text-xs text-red-400 mt-1">{fieldError('lastName')}</p>
+              <p className="text-xs text-danger mt-1">{fieldError('lastName')}</p>
             )}
           </div>
         </div>
 
         <div>
-          <label htmlFor="email" className="block text-sm text-neutral-300 mb-2">
+          <label htmlFor="email" className="block text-sm text-ink mb-2">
             Email
           </label>
           <input
@@ -93,12 +93,12 @@ export default function RegisterPage() {
             className="input-field"
           />
           {fieldError('email') && (
-            <p className="text-xs text-red-400 mt-1">{fieldError('email')}</p>
+            <p className="text-xs text-danger mt-1">{fieldError('email')}</p>
           )}
         </div>
 
         <div>
-          <label htmlFor="phoneNumber" className="block text-sm text-neutral-300 mb-2">
+          <label htmlFor="phoneNumber" className="block text-sm text-ink mb-2">
             Phone number
           </label>
           <input
@@ -112,12 +112,12 @@ export default function RegisterPage() {
             placeholder="09171234567"
           />
           {fieldError('phoneNumber') && (
-            <p className="text-xs text-red-400 mt-1">{fieldError('phoneNumber')}</p>
+            <p className="text-xs text-danger mt-1">{fieldError('phoneNumber')}</p>
           )}
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm text-neutral-300 mb-2">
+          <label htmlFor="password" className="block text-sm text-ink mb-2">
             Password
           </label>
           <input
@@ -131,12 +131,12 @@ export default function RegisterPage() {
             placeholder="Min 8 chars, mix of letters & numbers"
           />
           {fieldError('password') && (
-            <p className="text-xs text-red-400 mt-1">{fieldError('password')}</p>
+            <p className="text-xs text-danger mt-1">{fieldError('password')}</p>
           )}
         </div>
 
         {error && !fieldErrors && (
-          <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3">
+          <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3">
             {error}
           </p>
         )}
@@ -146,9 +146,9 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <p className="text-sm text-neutral-400 mt-6 text-center">
+      <p className="text-sm text-ink-soft mt-6 text-center">
         Already have an account?{' '}
-        <Link to="/login" className="text-white hover:underline">
+        <Link to="/login" className="text-teal hover:text-teal-dark hover:underline">
           Log in
         </Link>
       </p>

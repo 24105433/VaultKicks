@@ -45,14 +45,14 @@ export default function CartPage() {
   }, [authStatus, navigate]);
 
   if (authStatus !== 'authenticated' || !cartLoaded) {
-    return <p className="text-neutral-400">Loading cart…</p>;
+    return <p className="text-ink-soft">Loading cart…</p>;
   }
 
   if (items.length === 0) {
     return (
       <div className="py-16 text-center">
-        <h1 className="text-2xl font-bold mb-2">Your cart is empty</h1>
-        <p className="text-neutral-400 mb-6">Find some kicks worth keeping.</p>
+        <h1 className="text-2xl font-bold mb-2 text-ink">Your cart is empty</h1>
+        <p className="text-ink-soft mb-6">Find some kicks worth keeping.</p>
         <Link to="/catalog" className="btn-primary">Browse catalog</Link>
       </div>
     );
@@ -60,8 +60,8 @@ export default function CartPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-2">Your cart</h1>
-      <p className="text-sm text-neutral-400 mb-8">
+      <h1 className="text-3xl font-bold mb-2 text-ink">Your cart</h1>
+      <p className="text-sm text-ink-soft mb-8">
         {totalItemCount} item{totalItemCount === 1 ? '' : 's'}
       </p>
 
@@ -80,29 +80,29 @@ export default function CartPage() {
         </div>
 
         {/* Summary */}
-        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 h-fit lg:sticky lg:top-24">
-          <h2 className="font-semibold text-lg mb-4">Order summary</h2>
+        <div className="bg-white border border-cream-border rounded-lg p-6 h-fit lg:sticky lg:top-24">
+          <h2 className="font-semibold text-lg mb-4 text-ink">Order summary</h2>
           <div className="space-y-2 text-sm mb-4">
             <div className="flex justify-between">
-              <span className="text-neutral-400">Subtotal</span>
-              <span>{formatPeso(totalPrice)}</span>
+              <span className="text-ink-soft">Subtotal</span>
+              <span className="text-ink">{formatPeso(totalPrice)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-neutral-400">Shipping</span>
-              <span className="text-neutral-500">
+              <span className="text-ink-soft">Shipping</span>
+              <span className="text-ink-soft">
                 {/* TODO: F-future — compute real shipping fee */}
                 Free (MVP)
               </span>
             </div>
           </div>
-          <div className="border-t border-neutral-800 pt-4 mb-6">
-            <div className="flex justify-between font-semibold">
+          <div className="border-t border-cream-border pt-4 mb-6">
+            <div className="flex justify-between font-semibold text-ink">
               <span>Total</span>
               <span className="text-lg">{formatPeso(totalPrice)}</span>
             </div>
           </div>
           {genericError && (
-            <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-3 py-2 mb-4">
+            <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-3 py-2 mb-4">
               {genericError}
             </p>
           )}
@@ -114,7 +114,7 @@ export default function CartPage() {
           >
             {checkingOut ? 'Loading…' : 'Continue to checkout'}
           </button>
-          <Link to="/catalog" className="block text-center text-sm text-neutral-400 hover:text-white mt-4">
+          <Link to="/catalog" className="block text-center text-sm text-ink-soft hover:text-ink mt-4">
             Continue shopping
           </Link>
         </div>
@@ -130,7 +130,7 @@ function CartLineItem({ item, cartLoading, onUpdate, onRemove }) {
     item.quantity < (item.availableStock ?? 0);
 
   return (
-    <div className={`bg-neutral-900 border border-neutral-800 rounded-lg p-4 flex gap-4 ${
+    <div className={`bg-white border border-cream-border rounded-lg p-4 flex gap-4 ${
       !item.stillPurchasable ? 'opacity-60' : ''
     }`}>
       <Link to={`/products/${item.productId}`} className="flex-shrink-0">
@@ -138,47 +138,47 @@ function CartLineItem({ item, cartLoading, onUpdate, onRemove }) {
           <img
             src={item.primaryImageUrl}
             alt={`${item.productBrand} ${item.productModel}`}
-            className="w-24 h-24 object-cover rounded bg-neutral-800"
+            className="w-24 h-24 object-cover rounded bg-cream"
           />
         ) : (
-          <div className="w-24 h-24 bg-neutral-800 rounded flex items-center justify-center text-neutral-600 text-xs">
+          <div className="w-24 h-24 bg-cream rounded flex items-center justify-center text-ink-faint text-xs">
             No image
           </div>
         )}
       </Link>
 
       <div className="flex-1 min-w-0">
-        <p className="text-xs uppercase tracking-wider text-neutral-500">{item.productBrand}</p>
-        <Link to={`/products/${item.productId}`} className="font-semibold hover:underline block truncate">
+        <p className="text-xs uppercase tracking-wider text-ink-soft">{item.productBrand}</p>
+        <Link to={`/products/${item.productId}`} className="font-semibold hover:underline block truncate text-ink">
           {item.productModel}
         </Link>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-ink-soft">
           {item.productColorway} · {item.sizeLabel}
         </p>
 
         {!item.stillPurchasable && (
-          <p className="text-xs text-amber-400 mt-1">
+          <p className="text-xs text-warning mt-1">
             No longer available — please remove
           </p>
         )}
 
         <div className="mt-3 flex items-center gap-3">
-          <div className="inline-flex items-center border border-neutral-800 rounded-md">
+          <div className="inline-flex items-center border border-cream-border rounded-md bg-white">
             <button
               type="button"
               onClick={() => onUpdate(item.id, item.quantity - 1)}
               disabled={!canDecrement || cartLoading || !item.stillPurchasable}
-              className="w-9 h-9 flex items-center justify-center text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+              className="w-9 h-9 flex items-center justify-center text-ink-soft hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
               aria-label="Decrease quantity"
             >
               −
             </button>
-            <span className="w-10 text-center text-sm tabular-nums">{item.quantity}</span>
+            <span className="w-10 text-center text-sm tabular-nums text-ink">{item.quantity}</span>
             <button
               type="button"
               onClick={() => onUpdate(item.id, item.quantity + 1)}
               disabled={!canIncrement || cartLoading || !item.stillPurchasable}
-              className="w-9 h-9 flex items-center justify-center text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+              className="w-9 h-9 flex items-center justify-center text-ink-soft hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
               aria-label="Increase quantity"
             >
               +
@@ -188,7 +188,7 @@ function CartLineItem({ item, cartLoading, onUpdate, onRemove }) {
             type="button"
             onClick={() => onRemove(item.id)}
             disabled={cartLoading}
-            className="text-xs text-neutral-500 hover:text-white underline disabled:opacity-50"
+            className="text-xs text-ink-soft hover:text-ink underline disabled:opacity-50"
           >
             Remove
           </button>
@@ -196,8 +196,8 @@ function CartLineItem({ item, cartLoading, onUpdate, onRemove }) {
       </div>
 
       <div className="text-right flex-shrink-0">
-        <p className="font-semibold">{formatPeso(item.lineTotal)}</p>
-        <p className="text-xs text-neutral-500 mt-1">
+        <p className="font-semibold text-ink">{formatPeso(item.lineTotal)}</p>
+        <p className="text-xs text-ink-soft mt-1">
           {formatPeso(item.unitPrice)} each
         </p>
       </div>

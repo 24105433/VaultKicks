@@ -9,14 +9,14 @@ export default function Navbar() {
 
   const navLinkClass = ({ isActive }) =>
     `text-sm font-medium transition-colors ${
-      isActive ? 'text-white' : 'text-neutral-400 hover:text-white'
+      isActive ? 'text-ink' : 'text-ink-soft hover:text-ink'
     }`;
 
   return (
-    <header className="border-b border-neutral-800 bg-black sticky top-0 z-40">
+    <header className="border-b border-cream-border bg-white sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex items-center gap-8">
-          <Link to="/" className="text-xl font-bold tracking-tight">
+          <Link to="/" className="text-xl font-bold tracking-tight text-ink">
             VaultKicks
           </Link>
           <nav className="hidden md:flex items-center gap-6">
@@ -36,7 +36,7 @@ export default function Navbar() {
                 to="/profile"
                 className={({ isActive }) =>
                   `text-sm transition-colors ${
-                    isActive ? 'text-white' : 'text-neutral-400 hover:text-white'
+                    isActive ? 'text-ink' : 'text-ink-soft hover:text-ink'
                   }`
                 }
               >
@@ -47,12 +47,12 @@ export default function Navbar() {
               </NavLink>
               <Link
                 to="/cart"
-                className="relative text-sm text-neutral-400 hover:text-white transition-colors"
+                className="relative text-sm text-ink-soft hover:text-ink transition-colors"
                 aria-label="Cart"
               >
                 Cart
                 {cartCount > 0 && (
-                  <span className="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center bg-white text-black text-xs font-semibold rounded-full">
+                  <span className="absolute -top-2 -right-4 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center bg-teal text-white text-xs font-semibold rounded-full">
                     {cartCount}
                   </span>
                 )}
@@ -62,7 +62,7 @@ export default function Navbar() {
             <>
               <Link
                 to="/login"
-                className="text-sm text-neutral-400 hover:text-white transition-colors"
+                className="text-sm text-ink-soft hover:text-ink transition-colors"
               >
                 Log in
               </Link>

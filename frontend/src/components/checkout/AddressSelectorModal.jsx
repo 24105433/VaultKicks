@@ -60,7 +60,7 @@ export default function AddressSelectorModal({ open, onClose, currentSelectedId,
         maxWidth="max-w-2xl"
       >
         {loading ? (
-          <p className="text-sm text-neutral-400">Loading addresses…</p>
+          <p className="text-sm text-ink-soft">Loading addresses…</p>
         ) : (
           <div className="space-y-3">
             {addresses.map((a) => (
@@ -70,30 +70,30 @@ export default function AddressSelectorModal({ open, onClose, currentSelectedId,
                 onClick={() => handleSelect(a)}
                 className={`w-full text-left p-4 border rounded-lg transition-colors ${
                   a.id === currentSelectedId
-                    ? 'border-white bg-neutral-800'
-                    : 'border-neutral-800 hover:border-neutral-600'
+                    ? 'border-teal bg-teal-soft'
+                    : 'border-cream-border bg-white hover:border-ink-soft'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-2">
                   {a.label && (
-                    <span className="text-xs uppercase tracking-wider text-neutral-400 font-medium">
+                    <span className="text-xs uppercase tracking-wider text-ink-soft font-medium">
                       {a.label}
                     </span>
                   )}
                   {a.isDefault && (
-                    <span className="inline-flex items-center px-2 py-0.5 bg-white text-black text-xs font-semibold rounded">
+                    <span className="inline-flex items-center px-2 py-0.5 bg-teal text-white text-xs font-semibold rounded">
                       DEFAULT
                     </span>
                   )}
                 </div>
-                <p className="font-medium text-sm">
+                <p className="font-medium text-sm text-ink">
                   {a.recipientName} · {a.phone}
                 </p>
-                <p className="text-sm text-neutral-300">
+                <p className="text-sm text-ink">
                   {a.addressLine1}
                   {a.addressLine2 ? `, ${a.addressLine2}` : ''}
                 </p>
-                <p className="text-sm text-neutral-300">
+                <p className="text-sm text-ink">
                   {a.city}, {a.province} {a.zipCode} · {a.country}
                 </p>
               </button>
@@ -101,7 +101,7 @@ export default function AddressSelectorModal({ open, onClose, currentSelectedId,
             <button
               type="button"
               onClick={() => setAddOpen(true)}
-              className="w-full text-center p-4 border border-dashed border-neutral-700 hover:border-neutral-500 rounded-lg text-neutral-400 hover:text-white transition-colors"
+              className="w-full text-center p-4 border border-dashed border-cream-border hover:border-ink-soft rounded-lg text-ink-soft hover:text-ink transition-colors"
             >
               + Add new address
             </button>

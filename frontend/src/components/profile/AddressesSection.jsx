@@ -87,9 +87,9 @@ export default function AddressesSection() {
   };
 
   return (
-    <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 mb-6">
+    <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-semibold text-lg">Saved addresses</h2>
+        <h2 className="font-semibold text-lg text-ink">Saved addresses</h2>
         {addresses.length > 0 && (
           <button type="button" onClick={openCreate} className="btn-primary !px-3 !py-1.5 text-sm">
             Add address
@@ -98,16 +98,16 @@ export default function AddressesSection() {
       </div>
 
       {error && (
-        <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-4">
+        <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3 mb-4">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-neutral-400">Loading addresses…</p>
+        <p className="text-sm text-ink-soft">Loading addresses…</p>
       ) : addresses.length === 0 ? (
         <div className="py-6 text-center">
-          <p className="text-neutral-400 mb-4">No saved addresses yet.</p>
+          <p className="text-ink-soft mb-4">No saved addresses yet.</p>
           <button type="button" onClick={openCreate} className="btn-primary">
             Add address
           </button>

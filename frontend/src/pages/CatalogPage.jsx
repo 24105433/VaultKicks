@@ -63,9 +63,9 @@ export default function CatalogPage() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold mb-1">Catalog</h1>
+          <h1 className="text-3xl font-bold mb-1 text-ink">Catalog</h1>
           {!loading && !error && (
-            <p className="text-sm text-neutral-400">
+            <p className="text-sm text-ink-soft">
               {totalElements} verified product{totalElements === 1 ? '' : 's'}
               {searchQuery && ` matching "${searchQuery}"`}
             </p>
@@ -82,12 +82,12 @@ export default function CatalogPage() {
 
       {brandFilter && (
         <div className="mb-4 flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-neutral-800 border border-neutral-700 rounded-full text-sm">
+          <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-cream-dark border border-cream-border rounded-full text-sm text-ink">
             Showing: <span className="font-semibold">{brandFilter}</span>
             <button
               type="button"
               onClick={() => setSearchParams({})}
-              className="text-neutral-400 hover:text-white text-lg leading-none"
+              className="text-ink-soft hover:text-ink text-lg leading-none"
               aria-label="Clear brand filter"
             >
               &times;
@@ -97,9 +97,9 @@ export default function CatalogPage() {
       )}
 
       {error && (
-        <div className="bg-red-950 border border-red-900 rounded-md p-6">
-          <p className="font-semibold text-red-300">Error loading products</p>
-          <p className="text-sm text-red-400 mt-1">
+        <div className="bg-danger-soft border border-danger/30 rounded-md p-6">
+          <p className="font-semibold text-danger">Error loading products</p>
+          <p className="text-sm text-danger mt-1">
             {error.status} {error.errorCode}: {error.message}
           </p>
         </div>
@@ -115,19 +115,19 @@ export default function CatalogPage() {
         <div className="py-16 text-center">
           {brandFilter ? (
             <>
-              <p className="text-neutral-400 mb-4">
+              <p className="text-ink-soft mb-4">
                 No {brandFilter} products available right now.
               </p>
               <button
                 type="button"
                 onClick={() => setSearchParams({})}
-                className="text-neutral-300 hover:text-white underline"
+                className="text-teal hover:text-teal-dark underline"
               >
                 Clear filter
               </button>
             </>
           ) : (
-            <p className="text-neutral-400">
+            <p className="text-ink-soft">
               {searchQuery
                 ? `No products match "${searchQuery}".`
                 : 'No products available.'}

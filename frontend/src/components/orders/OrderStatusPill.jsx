@@ -1,9 +1,9 @@
 const STYLES = {
-  PAID: 'bg-green-950 border-green-800 text-green-300',
-  PENDING_PAYMENT: 'bg-amber-950 border-amber-800 text-amber-300',
-  FAILED: 'bg-red-950 border-red-800 text-red-300',
-  EXPIRED: 'bg-neutral-800 border-neutral-700 text-neutral-400',
-  CANCELLED: 'bg-neutral-800 border-neutral-700 text-neutral-400',
+  PAID: 'bg-success-soft border-success/30 text-success',
+  PENDING_PAYMENT: 'bg-warning-soft border-warning/30 text-warning',
+  FAILED: 'bg-danger-soft border-danger/30 text-danger',
+  EXPIRED: 'bg-cream-dark border-cream-border text-ink-soft',
+  CANCELLED: 'bg-cream-dark border-cream-border text-ink-soft',
 };
 
 const LABELS = {
@@ -15,7 +15,7 @@ const LABELS = {
 };
 
 export default function OrderStatusPill({ status }) {
-  const classes = STYLES[status] || 'bg-neutral-800 border-neutral-700 text-neutral-400';
+  const classes = STYLES[status] || 'bg-cream-dark border-cream-border text-ink-soft';
   const label = LABELS[status] || status;
   return (
     <span className={`inline-flex items-center px-2.5 py-1 border rounded-full text-xs font-medium ${classes}`}>

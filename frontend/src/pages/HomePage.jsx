@@ -43,7 +43,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="bg-[#F5F0E8] -mx-4 lg:-mx-8 -mt-6 -mb-6 min-h-screen">
+    <div className="bg-cream -mx-4 lg:-mx-8 -mt-6 -mb-6 min-h-screen">
       {/* Hero */}
       <section className="px-4 lg:px-8 py-12 lg:py-20">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
@@ -55,24 +55,24 @@ export default function HomePage() {
             />
           </div>
           <div>
-            <h1 className="text-4xl lg:text-6xl font-bold text-[#1A1A1A] leading-tight mb-4">
+            <h1 className="text-4xl lg:text-6xl font-bold text-ink leading-tight mb-4">
               Step Into the Elite.
             </h1>
-            <p className="text-lg text-[#6B6B6B] mb-8 leading-relaxed">
+            <p className="text-lg text-ink-soft mb-8 leading-relaxed">
               Every pair is authenticated by our team — verified secure,
               verified authentic, verified before it reaches you.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
                 to="/catalog"
-                className="inline-flex items-center justify-center bg-[#2C9DAB] hover:bg-[#1F7782] text-white px-6 py-3 rounded-md font-medium transition-colors"
+                className="inline-flex items-center justify-center bg-teal hover:bg-teal-dark text-white px-6 py-3 rounded-md font-medium transition-colors"
               >
                 Browse catalog
               </Link>
               {authStatus !== 'authenticated' && (
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center border-2 border-[#2C9DAB] text-[#2C9DAB] hover:bg-[#2C9DAB] hover:text-white px-6 py-3 rounded-md font-medium transition-colors"
+                  className="inline-flex items-center justify-center border-2 border-teal text-teal hover:bg-teal hover:text-white px-6 py-3 rounded-md font-medium transition-colors"
                 >
                   Sign up
                 </Link>
@@ -83,13 +83,13 @@ export default function HomePage() {
       </section>
 
       {/* Shop by brand */}
-      <section className="px-4 lg:px-8 py-16 bg-white border-y border-[#E5DFD3]">
+      <section className="px-4 lg:px-8 py-16 bg-white border-y border-cream-border">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-10">
-            <h2 className="text-3xl lg:text-4xl font-bold text-[#1A1A1A] mb-2">
+            <h2 className="text-3xl lg:text-4xl font-bold text-ink mb-2">
               Shop by brand
             </h2>
-            <p className="text-[#6B6B6B]">
+            <p className="text-ink-soft">
               Browse our verified selection from your favorite makers.
             </p>
           </div>
@@ -106,16 +106,16 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto">
           <div className="flex items-end justify-between mb-8">
             <div>
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#1A1A1A] mb-2">
+              <h2 className="text-3xl lg:text-4xl font-bold text-ink mb-2">
                 Featured drops
               </h2>
-              <p className="text-[#6B6B6B]">
+              <p className="text-ink-soft">
                 Recently verified pairs from our catalog.
               </p>
             </div>
             <Link
               to="/catalog"
-              className="hidden sm:inline-flex items-center text-[#2C9DAB] hover:text-[#1F7782] font-medium"
+              className="hidden sm:inline-flex items-center text-teal hover:text-teal-dark font-medium"
             >
               View all products →
             </Link>
@@ -126,21 +126,21 @@ export default function HomePage() {
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-lg border border-[#E5DFD3] p-4 animate-pulse"
+                  className="bg-white rounded-lg border border-cream-border p-4 animate-pulse"
                 >
-                  <div className="aspect-square bg-[#F5F0E8] rounded mb-4" />
-                  <div className="h-3 bg-[#F5F0E8] rounded w-1/3 mb-2" />
-                  <div className="h-4 bg-[#F5F0E8] rounded w-3/4 mb-2" />
-                  <div className="h-3 bg-[#F5F0E8] rounded w-1/2" />
+                  <div className="aspect-square bg-stone-200 rounded mb-4" />
+                  <div className="h-3 bg-stone-200 rounded w-1/3 mb-2" />
+                  <div className="h-4 bg-stone-200 rounded w-3/4 mb-2" />
+                  <div className="h-3 bg-stone-200 rounded w-1/2" />
                 </div>
               ))}
             </div>
           ) : featuredError ? (
-            <p className="text-[#6B6B6B]">
+            <p className="text-ink-soft">
               Couldn't load featured products. Browse the full catalog instead.
             </p>
           ) : featured.length === 0 ? (
-            <p className="text-[#6B6B6B]">No products available yet.</p>
+            <p className="text-ink-soft">No products available yet.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {featured.map((product) => (
@@ -152,7 +152,7 @@ export default function HomePage() {
           <div className="sm:hidden text-center mt-8">
             <Link
               to="/catalog"
-              className="inline-flex items-center text-[#2C9DAB] hover:text-[#1F7782] font-medium"
+              className="inline-flex items-center text-teal hover:text-teal-dark font-medium"
             >
               View all products →
             </Link>
@@ -161,12 +161,12 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#E5DFD3] bg-white py-6 px-4 lg:px-8">
+      <footer className="border-t border-cream-border bg-white py-6 px-4 lg:px-8">
         <div className="max-w-7xl mx-auto text-center space-y-1">
-          <p className="text-sm text-[#6B6B6B]">
+          <p className="text-sm text-ink-soft">
             VaultKicks · USC Computer Engineering Capstone · 2026
           </p>
-          <p className="text-xs text-[#6B6B6B]">
+          <p className="text-xs text-ink-soft">
             Brand logos are property of their respective owners. Used for demonstration purposes only.
           </p>
         </div>
@@ -180,10 +180,10 @@ function BrandCard({ brand }) {
   return (
     <Link
       to={`/catalog?brand=${encodeURIComponent(brand.name)}`}
-      className="bg-white border border-[#E5DFD3] rounded-lg p-6 hover:border-[#2C9DAB] hover:shadow-md transition-all flex items-center justify-center aspect-[2/1] group"
+      className="bg-white border border-cream-border rounded-lg p-6 hover:border-teal hover:shadow-md transition-all flex items-center justify-center aspect-[2/1] group"
     >
       {imgFailed ? (
-        <span className="text-lg font-semibold text-[#1A1A1A]">{brand.name}</span>
+        <span className="text-lg font-semibold text-ink">{brand.name}</span>
       ) : (
         <img
           src={`/brands/${brand.slug}.svg`}
@@ -200,9 +200,9 @@ function FeaturedCard({ product }) {
   return (
     <Link
       to={`/products/${product.id}`}
-      className="block bg-white rounded-lg border border-[#E5DFD3] hover:border-[#2C9DAB] transition-colors overflow-hidden group"
+      className="block bg-white rounded-lg border border-cream-border hover:border-teal transition-colors overflow-hidden group"
     >
-      <div className="aspect-square bg-[#F5F0E8] overflow-hidden">
+      <div className="aspect-square bg-cream overflow-hidden">
         {product.primaryImageUrl ? (
           <img
             src={product.primaryImageUrl}
@@ -210,20 +210,20 @@ function FeaturedCard({ product }) {
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-[#6B6B6B] text-sm">
+          <div className="w-full h-full flex items-center justify-center text-ink-soft text-sm">
             No image
           </div>
         )}
       </div>
       <div className="p-4">
-        <p className="text-xs uppercase tracking-wider text-[#6B6B6B] mb-1">
+        <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">
           {product.brand}
         </p>
-        <p className="font-semibold text-[#1A1A1A] truncate">{product.model}</p>
+        <p className="font-semibold text-ink truncate">{product.model}</p>
         {product.colorway && (
-          <p className="text-sm text-[#6B6B6B] truncate mb-2">{product.colorway}</p>
+          <p className="text-sm text-ink-soft truncate mb-2">{product.colorway}</p>
         )}
-        <p className="font-bold text-[#1A1A1A]">{formatPeso(product.basePrice)}</p>
+        <p className="font-bold text-ink">{formatPeso(product.basePrice)}</p>
       </div>
     </Link>
   );

@@ -70,8 +70,8 @@ export default function ProductDetailPage() {
     if (error.status === 404) {
       return (
         <div className="py-16 text-center">
-          <h1 className="text-2xl font-bold mb-2">Product not found</h1>
-          <p className="text-neutral-400 mb-6">
+          <h1 className="text-2xl font-bold mb-2 text-ink">Product not found</h1>
+          <p className="text-ink-soft mb-6">
             This product may have been removed or is not available.
           </p>
           <Link to="/catalog" className="btn-secondary">Back to catalog</Link>
@@ -79,9 +79,9 @@ export default function ProductDetailPage() {
       );
     }
     return (
-      <div className="bg-red-950 border border-red-900 rounded-md p-6">
-        <p className="font-semibold text-red-300">Error loading product</p>
-        <p className="text-sm text-red-400 mt-1">
+      <div className="bg-danger-soft border border-danger/30 rounded-md p-6">
+        <p className="font-semibold text-danger">Error loading product</p>
+        <p className="text-sm text-danger mt-1">
           {error.status} {error.errorCode}: {error.message}
         </p>
       </div>
@@ -117,14 +117,14 @@ export default function ProductDetailPage() {
 
   return (
     <div>
-      <Link to="/catalog" className="text-sm text-neutral-400 hover:text-white mb-6 inline-block">
+      <Link to="/catalog" className="text-sm text-ink-soft hover:text-ink mb-6 inline-block">
         ← Back to catalog
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         {/* Image gallery */}
         <div>
-          <div className="aspect-square bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden mb-4">
+          <div className="aspect-square bg-white border border-cream-border rounded-lg overflow-hidden mb-4">
             {mainImageUrl ? (
               <img
                 src={mainImageUrl}
@@ -132,7 +132,7 @@ export default function ProductDetailPage() {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-neutral-600">
+              <div className="w-full h-full flex items-center justify-center text-ink-faint">
                 No image available
               </div>
             )}
@@ -144,8 +144,8 @@ export default function ProductDetailPage() {
                   type="button"
                   key={`${url}-${i}`}
                   onClick={() => setActiveImageIndex(i)}
-                  className={`aspect-square bg-neutral-900 border rounded overflow-hidden transition-colors ${
-                    i === activeImageIndex ? 'border-white' : 'border-neutral-800 hover:border-neutral-600'
+                  className={`aspect-square bg-white border rounded overflow-hidden transition-colors ${
+                    i === activeImageIndex ? 'border-teal' : 'border-cream-border hover:border-ink-soft'
                   }`}
                 >
                   <img src={url} alt="" className="w-full h-full object-cover" />
@@ -157,23 +157,23 @@ export default function ProductDetailPage() {
 
         {/* Info */}
         <div>
-          <p className="text-sm uppercase tracking-wider text-neutral-500 mb-1">
+          <p className="text-sm uppercase tracking-wider text-ink-soft mb-1">
             {product.brand}
           </p>
-          <h1 className="text-3xl font-bold leading-tight mb-1">{product.model}</h1>
-          <p className="text-lg text-neutral-400 mb-6">{product.colorway}</p>
+          <h1 className="text-3xl font-bold leading-tight mb-1 text-ink">{product.model}</h1>
+          <p className="text-lg text-ink-soft mb-6">{product.colorway}</p>
 
-          <p className="text-3xl font-bold mb-6">{formatPeso(displayPrice)}</p>
+          <p className="text-3xl font-bold mb-6 text-ink">{formatPeso(displayPrice)}</p>
 
           {product.description && (
-            <div className="mb-8 pb-8 border-b border-neutral-800">
-              <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">Description</p>
-              <p className="text-neutral-300 leading-relaxed whitespace-pre-line">{product.description}</p>
+            <div className="mb-8 pb-8 border-b border-cream-border">
+              <p className="text-xs uppercase tracking-wider text-ink-soft mb-2">Description</p>
+              <p className="text-ink leading-relaxed whitespace-pre-line">{product.description}</p>
             </div>
           )}
 
           <div className="mb-6">
-            <p className="text-sm font-medium text-neutral-300 mb-3">Select size</p>
+            <p className="text-sm font-medium text-ink mb-3">Select size</p>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {sortedVariants.map((v) => {
                 const available = v.availableStock ?? 0;
@@ -187,16 +187,16 @@ export default function ProductDetailPage() {
                     onClick={() => setSelectedVariantId(v.id)}
                     className={`relative px-4 py-3 border rounded-md text-sm transition-colors ${
                       !purchasable
-                        ? 'border-neutral-900 bg-neutral-950 text-neutral-700 cursor-not-allowed'
+                        ? 'border-cream-border bg-cream-dark text-ink-faint cursor-not-allowed'
                         : isSelected
-                          ? 'border-white bg-white text-black font-semibold'
-                          : 'border-neutral-800 text-white hover:border-neutral-600'
+                          ? 'border-teal bg-teal-soft text-teal-dark font-semibold'
+                          : 'border-cream-border bg-white text-ink hover:border-ink-soft'
                     }`}
                     title={purchasable ? '' : 'No stock'}
                   >
                     {v.sizeLabel}
                     {!purchasable && (
-                      <span className="block text-[10px] text-neutral-600 mt-0.5">
+                      <span className="block text-[10px] text-ink-faint mt-0.5">
                         No stock
                       </span>
                     )}
@@ -205,12 +205,12 @@ export default function ProductDetailPage() {
               })}
             </div>
             {sortedVariants.length === 0 && (
-              <p className="text-sm text-neutral-500">No sizes available.</p>
+              <p className="text-sm text-ink-soft">No sizes available.</p>
             )}
           </div>
 
           {addError && (
-            <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-4">
+            <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3 mb-4">
               {addError}
             </p>
           )}
@@ -224,11 +224,11 @@ export default function ProductDetailPage() {
             {buttonLabel}
           </button>
           {buttonReason && (
-            <p className="text-xs text-neutral-500 mt-2 text-center">{buttonReason}</p>
+            <p className="text-xs text-ink-soft mt-2 text-center">{buttonReason}</p>
           )}
 
-          <div className="mt-8 pt-6 border-t border-neutral-800 text-sm text-neutral-500 space-y-1">
-            <p>SKU: <span className="text-neutral-300">{product.sku}</span></p>
+          <div className="mt-8 pt-6 border-t border-cream-border text-sm text-ink-soft space-y-1">
+            <p>SKU: <span className="text-ink">{product.sku}</span></p>
           </div>
         </div>
       </div>
@@ -240,21 +240,21 @@ function ProductDetailSkeleton() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 animate-pulse">
       <div>
-        <div className="aspect-square bg-neutral-900 rounded-lg mb-4" />
+        <div className="aspect-square bg-stone-200 rounded-lg mb-4" />
         <div className="grid grid-cols-5 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="aspect-square bg-neutral-900 rounded" />
+            <div key={i} className="aspect-square bg-stone-200 rounded" />
           ))}
         </div>
       </div>
       <div className="space-y-4">
-        <div className="h-6 bg-neutral-900 rounded w-24" />
-        <div className="h-3 bg-neutral-900 rounded w-1/4" />
-        <div className="h-8 bg-neutral-900 rounded w-3/4" />
-        <div className="h-5 bg-neutral-900 rounded w-1/2" />
-        <div className="h-10 bg-neutral-900 rounded w-1/3 mt-6" />
-        <div className="h-20 bg-neutral-900 rounded" />
-        <div className="h-32 bg-neutral-900 rounded" />
+        <div className="h-6 bg-stone-200 rounded w-24" />
+        <div className="h-3 bg-stone-200 rounded w-1/4" />
+        <div className="h-8 bg-stone-200 rounded w-3/4" />
+        <div className="h-5 bg-stone-200 rounded w-1/2" />
+        <div className="h-10 bg-stone-200 rounded w-1/3 mt-6" />
+        <div className="h-20 bg-stone-200 rounded" />
+        <div className="h-32 bg-stone-200 rounded" />
       </div>
     </div>
   );

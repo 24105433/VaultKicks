@@ -59,13 +59,13 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3">
+        <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3">
           {error}
         </p>
       )}
 
       <div>
-        <label className="block text-sm font-medium text-neutral-300 mb-1">Label (optional)</label>
+        <label className="block text-sm font-medium text-ink mb-1">Label (optional)</label>
         <input
           type="text"
           value={form.label}
@@ -79,7 +79,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Recipient name *</label>
+          <label className="block text-sm font-medium text-ink mb-1">Recipient name *</label>
           <input
             type="text"
             value={form.recipientName}
@@ -91,7 +91,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Phone *</label>
+          <label className="block text-sm font-medium text-ink mb-1">Phone *</label>
           <input
             type="tel"
             value={form.phone}
@@ -105,7 +105,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-neutral-300 mb-1">Address line 1 *</label>
+        <label className="block text-sm font-medium text-ink mb-1">Address line 1 *</label>
         <input
           type="text"
           value={form.addressLine1}
@@ -119,7 +119,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-neutral-300 mb-1">Address line 2</label>
+        <label className="block text-sm font-medium text-ink mb-1">Address line 2</label>
         <input
           type="text"
           value={form.addressLine2}
@@ -133,7 +133,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="sm:col-span-1">
-          <label className="block text-sm font-medium text-neutral-300 mb-1">City *</label>
+          <label className="block text-sm font-medium text-ink mb-1">City *</label>
           <input
             type="text"
             value={form.city}
@@ -145,7 +145,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
           />
         </div>
         <div className="sm:col-span-1">
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Province *</label>
+          <label className="block text-sm font-medium text-ink mb-1">Province *</label>
           <input
             type="text"
             value={form.province}
@@ -157,7 +157,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
           />
         </div>
         <div className="sm:col-span-1">
-          <label className="block text-sm font-medium text-neutral-300 mb-1">ZIP *</label>
+          <label className="block text-sm font-medium text-ink mb-1">ZIP *</label>
           <input
             type="text"
             value={form.zipCode}
@@ -170,7 +170,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitting })
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-neutral-300">
+      <label className="flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
           checked={form.makeDefault}

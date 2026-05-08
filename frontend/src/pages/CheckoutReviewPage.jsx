@@ -103,44 +103,44 @@ export default function CheckoutReviewPage() {
   };
 
   if (authStatus !== 'authenticated' || !cartLoaded || loadingAddresses || !selectedAddress) {
-    return <p className="text-neutral-400">Loading…</p>;
+    return <p className="text-ink-soft">Loading…</p>;
   }
 
   return (
     <div className="max-w-5xl mx-auto">
-      <h1 className="text-3xl font-bold mb-2">Review your order</h1>
-      <p className="text-sm text-neutral-400 mb-8">
+      <h1 className="text-3xl font-bold mb-2 text-ink">Review your order</h1>
+      <p className="text-sm text-ink-soft mb-8">
         {totalItemCount} item{totalItemCount === 1 ? '' : 's'}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6">
+          <div className="bg-white border border-cream-border rounded-lg p-6">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold">Delivering to {selectedAddress.recipientName}</h2>
+              <h2 className="font-semibold text-ink">Delivering to {selectedAddress.recipientName}</h2>
               <button
                 type="button"
                 onClick={() => setSelectorOpen(true)}
-                className="text-sm text-neutral-400 hover:text-white"
+                className="text-sm text-ink-soft hover:text-ink"
               >
                 Change
               </button>
             </div>
-            <p className="text-sm text-neutral-300">
+            <p className="text-sm text-ink">
               {selectedAddress.recipientName} · {selectedAddress.phone}
             </p>
-            <p className="text-sm text-neutral-300">
+            <p className="text-sm text-ink">
               {selectedAddress.addressLine1}
               {selectedAddress.addressLine2 ? `, ${selectedAddress.addressLine2}` : ''}
             </p>
-            <p className="text-sm text-neutral-300">
+            <p className="text-sm text-ink">
               {selectedAddress.city}, {selectedAddress.province} {selectedAddress.zipCode}
             </p>
-            <p className="text-sm text-neutral-500">{selectedAddress.country}</p>
+            <p className="text-sm text-ink-soft">{selectedAddress.country}</p>
           </div>
 
-          <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6">
-            <h2 className="font-semibold mb-4">Items</h2>
+          <div className="bg-white border border-cream-border rounded-lg p-6">
+            <h2 className="font-semibold mb-4 text-ink">Items</h2>
             <div className="space-y-4">
               {items.map((item) => (
                 <div
@@ -151,22 +151,22 @@ export default function CheckoutReviewPage() {
                     <img
                       src={item.primaryImageUrl}
                       alt=""
-                      className="w-16 h-16 object-cover rounded bg-neutral-800 flex-shrink-0"
+                      className="w-16 h-16 object-cover rounded bg-cream flex-shrink-0"
                     />
                   ) : (
-                    <div className="w-16 h-16 bg-neutral-800 rounded flex-shrink-0" />
+                    <div className="w-16 h-16 bg-cream rounded flex-shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs uppercase tracking-wider text-neutral-500">{item.productBrand}</p>
-                    <p className="font-medium text-sm truncate">{item.productModel}</p>
-                    <p className="text-xs text-neutral-400">
+                    <p className="text-xs uppercase tracking-wider text-ink-soft">{item.productBrand}</p>
+                    <p className="font-medium text-sm truncate text-ink">{item.productModel}</p>
+                    <p className="text-xs text-ink-soft">
                       {item.productColorway} · {item.sizeLabel} · Qty {item.quantity}
                     </p>
                     {stockProblems[item.sizeVariantId] && (
-                      <p className="text-xs text-red-400 mt-1">{stockProblems[item.sizeVariantId]}</p>
+                      <p className="text-xs text-danger mt-1">{stockProblems[item.sizeVariantId]}</p>
                     )}
                   </div>
-                  <p className="font-semibold text-sm flex-shrink-0">{formatPeso(item.lineTotal)}</p>
+                  <p className="font-semibold text-sm flex-shrink-0 text-ink">{formatPeso(item.lineTotal)}</p>
                 </div>
               ))}
             </div>
@@ -174,27 +174,27 @@ export default function CheckoutReviewPage() {
         </div>
 
         <div className="lg:sticky lg:top-24 h-fit">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6">
-            <h2 className="font-semibold mb-4">Order summary</h2>
+          <div className="bg-white border border-cream-border rounded-lg p-6">
+            <h2 className="font-semibold mb-4 text-ink">Order summary</h2>
             <div className="space-y-2 text-sm mb-4">
               <div className="flex justify-between">
-                <span className="text-neutral-400">Subtotal</span>
-                <span>{formatPeso(totalPrice)}</span>
+                <span className="text-ink-soft">Subtotal</span>
+                <span className="text-ink">{formatPeso(totalPrice)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-400">Shipping</span>
-                <span className="text-neutral-500">Free (MVP)</span>
+                <span className="text-ink-soft">Shipping</span>
+                <span className="text-ink-soft">Free (MVP)</span>
               </div>
             </div>
-            <div className="border-t border-neutral-800 pt-3 mb-6">
-              <div className="flex justify-between font-semibold">
+            <div className="border-t border-cream-border pt-3 mb-6">
+              <div className="flex justify-between font-semibold text-ink">
                 <span>Total</span>
                 <span className="text-lg">{formatPeso(totalPrice)}</span>
               </div>
             </div>
 
             {genericError && (
-              <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-3 py-2 mb-4">
+              <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-3 py-2 mb-4">
                 {genericError}
               </p>
             )}
@@ -202,12 +202,12 @@ export default function CheckoutReviewPage() {
             <button type="button" onClick={handlePay} disabled={paying} className="btn-primary w-full">
               {paying ? 'Starting checkout…' : `Pay ${formatPeso(totalPrice)}`}
             </button>
-            <p className="text-xs text-neutral-600 text-center mt-3">
+            <p className="text-xs text-ink-soft text-center mt-3">
               Mock payment for capstone purposes. No real charges are made.
             </p>
             <Link
               to="/cart"
-              className="block text-center text-sm text-neutral-400 hover:text-white mt-4"
+              className="block text-center text-sm text-ink-soft hover:text-ink mt-4"
             >
               ← Back to cart
             </Link>

@@ -38,7 +38,7 @@ export default function ProfilePage() {
   }, [status, fromCheckout]);
 
   if (status !== 'authenticated') {
-    return <p className="text-neutral-400">Loading…</p>;
+    return <p className="text-ink-soft">Loading…</p>;
   }
 
   const handleSignOut = async () => {
@@ -50,20 +50,20 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <h1 className="text-3xl font-bold mb-2">Your profile</h1>
-      <p className="text-sm text-neutral-400 mb-8">
+      <h1 className="text-3xl font-bold mb-2 text-ink">Your profile</h1>
+      <p className="text-sm text-ink-soft mb-8">
         Manage your account info, password, and shipping addresses.
       </p>
 
       {fromCheckout && hasAddresses === null && (
-        <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-5 mb-6">
-          <p className="text-sm text-neutral-400">Checking your saved addresses…</p>
+        <div className="rounded-lg border border-cream-border bg-white p-5 mb-6">
+          <p className="text-sm text-ink-soft">Checking your saved addresses…</p>
         </div>
       )}
       {fromCheckout && hasAddresses === true && (
-        <div className="rounded-lg border p-5 mb-6 bg-green-950 border-green-900">
+        <div className="rounded-lg border p-5 mb-6 bg-success-soft border-success/30">
           <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-green-300">Address added — you can continue to checkout.</p>
+            <p className="text-sm text-success">Address added — you can continue to checkout.</p>
             <button
               type="button"
               onClick={() => navigate('/checkout/review')}
@@ -75,8 +75,8 @@ export default function ProfilePage() {
         </div>
       )}
       {fromCheckout && hasAddresses === false && (
-        <div className="rounded-lg border p-5 mb-6 bg-amber-950 border-amber-900">
-          <p className="text-sm text-amber-300">
+        <div className="rounded-lg border p-5 mb-6 bg-warning-soft border-warning/30">
+          <p className="text-sm text-warning">
             You need a shipping address to check out. Add one in the Saved addresses section below.
           </p>
         </div>
@@ -86,12 +86,12 @@ export default function ProfilePage() {
       <ChangePasswordSection />
       <AddressesSection />
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 mb-6 text-center">
+      <div className="bg-white border border-cream-border rounded-lg p-6 mb-6 text-center">
         <button
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50"
+          className="text-sm text-danger hover:text-danger/80 disabled:opacity-50"
         >
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>

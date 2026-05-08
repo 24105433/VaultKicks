@@ -45,18 +45,18 @@ export default function AccountInfoSection() {
   };
 
   return (
-    <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 mb-6">
+    <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-semibold text-lg">Account info</h2>
+        <h2 className="font-semibold text-lg text-ink">Account info</h2>
         {!editing && (
-          <button type="button" onClick={handleEdit} className="text-sm text-neutral-400 hover:text-white">
+          <button type="button" onClick={handleEdit} className="text-sm text-ink-soft hover:text-ink">
             Edit
           </button>
         )}
       </div>
 
       {error && (
-        <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-4">
+        <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3 mb-4">
           {error}
         </p>
       )}
@@ -65,7 +65,7 @@ export default function AccountInfoSection() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-300 mb-1">First name</label>
+              <label className="block text-sm font-medium text-ink mb-1">First name</label>
               <input
                 type="text"
                 value={firstName}
@@ -75,7 +75,7 @@ export default function AccountInfoSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-300 mb-1">Last name</label>
+              <label className="block text-sm font-medium text-ink mb-1">Last name</label>
               <input
                 type="text"
                 value={lastName}
@@ -86,7 +86,7 @@ export default function AccountInfoSection() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Phone</label>
+            <label className="block text-sm font-medium text-ink mb-1">Phone</label>
             <input
               type="tel"
               value={phone}
@@ -96,14 +96,14 @@ export default function AccountInfoSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Email</label>
+            <label className="block text-sm font-medium text-ink mb-1">Email</label>
             <input
               type="email"
               value={user?.email || ''}
               disabled
               className="input-field opacity-60 cursor-not-allowed"
             />
-            <p className="text-xs text-neutral-600 mt-1">Email can't be changed.</p>
+            <p className="text-xs text-ink-soft mt-1">Email can't be changed.</p>
           </div>
           <div className="flex gap-2 pt-2">
             <button type="button" onClick={handleSave} disabled={saving} className="btn-primary">
@@ -117,20 +117,20 @@ export default function AccountInfoSection() {
       ) : (
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6 text-sm">
           <div>
-            <dt className="text-neutral-500 text-xs uppercase tracking-wider">First name</dt>
-            <dd>{user?.firstName || '—'}</dd>
+            <dt className="text-ink-soft text-xs uppercase tracking-wider">First name</dt>
+            <dd className="text-ink">{user?.firstName || '—'}</dd>
           </div>
           <div>
-            <dt className="text-neutral-500 text-xs uppercase tracking-wider">Last name</dt>
-            <dd>{user?.lastName || '—'}</dd>
+            <dt className="text-ink-soft text-xs uppercase tracking-wider">Last name</dt>
+            <dd className="text-ink">{user?.lastName || '—'}</dd>
           </div>
           <div>
-            <dt className="text-neutral-500 text-xs uppercase tracking-wider">Phone</dt>
-            <dd>{user?.phoneNumber || '—'}</dd>
+            <dt className="text-ink-soft text-xs uppercase tracking-wider">Phone</dt>
+            <dd className="text-ink">{user?.phoneNumber || '—'}</dd>
           </div>
           <div>
-            <dt className="text-neutral-500 text-xs uppercase tracking-wider">Email</dt>
-            <dd className="text-neutral-300">{user?.email || '—'}</dd>
+            <dt className="text-ink-soft text-xs uppercase tracking-wider">Email</dt>
+            <dd className="text-ink">{user?.email || '—'}</dd>
           </div>
         </dl>
       )}

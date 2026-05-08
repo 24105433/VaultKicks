@@ -18,13 +18,13 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
         type="button"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 0}
-        className="px-3 py-2 text-sm text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="px-3 py-2 text-sm bg-white border border-cream-border rounded text-ink-soft hover:text-ink hover:border-ink-soft disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         Previous
       </button>
       {pageNumbers.map((p, i) =>
         p === '…' ? (
-          <span key={`ellipsis-${i}`} className="px-2 text-neutral-600">
+          <span key={`ellipsis-${i}`} className="px-2 text-ink-faint">
             …
           </span>
         ) : (
@@ -32,10 +32,10 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
             type="button"
             key={p}
             onClick={() => onPageChange(p)}
-            className={`min-w-[2.5rem] px-3 py-2 text-sm rounded transition-colors ${
+            className={`min-w-[2.5rem] px-3 py-2 text-sm rounded border transition-colors ${
               p === currentPage
-                ? 'bg-white text-black font-semibold'
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-teal text-white border-teal font-semibold'
+                : 'bg-white border-cream-border text-ink-soft hover:text-ink hover:border-ink-soft'
             }`}
           >
             {p + 1}
@@ -46,7 +46,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
         type="button"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage >= totalPages - 1}
-        className="px-3 py-2 text-sm text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="px-3 py-2 text-sm bg-white border border-cream-border rounded text-ink-soft hover:text-ink hover:border-ink-soft disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         Next
       </button>

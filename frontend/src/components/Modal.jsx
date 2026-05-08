@@ -50,15 +50,15 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
       ref={dialogRef}
       onClick={handleBackdropClick}
       onCancel={handleCancel}
-      className={`bg-transparent backdrop:bg-black/70 ${maxWidth} w-full p-0 m-auto`}
+      className={`bg-transparent backdrop:bg-black/60 ${maxWidth} w-full p-0 m-auto`}
     >
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl" data-modal-panel>
-        <div className="flex items-center justify-between border-b border-neutral-800 p-5">
-          <h2 className="font-semibold text-lg">{title}</h2>
+      <div className="bg-white border border-cream-border rounded-lg shadow-xl text-ink" data-modal-panel>
+        <div className="flex items-center justify-between border-b border-cream-border p-5">
+          <h2 className="font-semibold text-lg text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="text-neutral-400 hover:text-white text-xl leading-none"
+            className="text-ink-soft hover:text-ink text-xl leading-none"
             aria-label="Close"
           >
             ×

@@ -43,23 +43,23 @@ export default function ChangePasswordSection() {
   };
 
   return (
-    <section className="bg-neutral-900 border border-neutral-800 rounded-lg p-6 mb-6">
-      <h2 className="font-semibold text-lg mb-4">Change password</h2>
+    <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
+      <h2 className="font-semibold text-lg mb-4 text-ink">Change password</h2>
 
       {error && (
-        <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-4">
+        <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3 mb-4">
           {error}
         </p>
       )}
       {success && (
-        <p className="text-sm text-green-400 bg-green-950 border border-green-900 rounded px-4 py-3 mb-4">
+        <p className="text-sm text-success bg-success-soft border border-success/30 rounded px-4 py-3 mb-4">
           Password updated.
         </p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Current password</label>
+          <label className="block text-sm font-medium text-ink mb-1">Current password</label>
           <input
             type="password"
             value={currentPassword}
@@ -71,7 +71,7 @@ export default function ChangePasswordSection() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">New password</label>
+          <label className="block text-sm font-medium text-ink mb-1">New password</label>
           <input
             type="password"
             value={newPassword}
@@ -84,7 +84,7 @@ export default function ChangePasswordSection() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Confirm new password</label>
+          <label className="block text-sm font-medium text-ink mb-1">Confirm new password</label>
           <input
             type="password"
             value={confirmNewPassword}
