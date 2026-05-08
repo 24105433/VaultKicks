@@ -86,12 +86,12 @@ export default function ProfilePage() {
       <ChangePasswordSection />
       <AddressesSection />
 
-      <div className="bg-white border border-cream-border rounded-lg p-6 mb-6 text-center">
+      <div className="text-center py-6">
         <button
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="text-sm text-danger hover:text-danger/80 disabled:opacity-50"
+          className="text-sm text-danger hover:text-danger/80 underline disabled:opacity-50"
         >
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>

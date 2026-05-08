@@ -13,7 +13,12 @@
     @apply bg-cream text-ink font-sans;
   }
 }
-
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 30px white inset !important;
+  -webkit-text-fill-color: #1A1A1A !important;
+}
 @layer components {
   .btn-primary {
     @apply inline-flex items-center justify-center px-5 py-2.5 bg-teal hover:bg-teal-dark text-white font-medium rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
