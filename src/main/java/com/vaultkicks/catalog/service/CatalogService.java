@@ -16,6 +16,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -33,25 +34,27 @@ public class CatalogService {
      * Public catalog listing — only AUTHENTIC_VERIFIED + active products (IC-03).
      */
     public Page<ProductSummaryResponse> listPublic(Pageable pageable) {
-        return listProducts(pageable, null, null);
+        return listProducts(pageable, null, null, null, null);
     }
 
     /**
      * Public product search by free-text query.
      */
     public Page<ProductSummaryResponse> searchPublic(String query, Pageable pageable) {
-        return listProducts(pageable, query, null);
+        return listProducts(pageable, query, null, null, null);
     }
 
     /**
-     * Public product listing/search with optional brand filter.
+     * Public product listing/search with optional brand and price-range filters.
      */
-    public Page<ProductSummaryResponse> listProducts(Pageable pageable, String q, String brand) {
-        Specification<Product> spec = buildSpecification(q, brand);
+    public Page<ProductSummaryResponse> listProducts(
+            Pageable pageable, String q, String brand, BigDecimal minPrice, BigDecimal maxPrice) {
+        Specification<Product> spec = buildSpecification(q, brand, minPrice, maxPrice);
         return productRepository.findAll(spec, pageable).map(this::toSummary);
     }
 
-    private Specification<Product> buildSpecification(String q, String brand) {
+    private Specification<Product> buildSpecification(
+            String q, String brand, BigDecimal minPrice, BigDecimal maxPrice) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isTrue(root.get("active")));
@@ -72,6 +75,14 @@ public class CatalogService {
                         cb.lower(root.get("brand")),
                         brand.toLowerCase().trim()
                 ));
+            }
+
+            if (minPrice != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("basePrice"), minPrice));
+            }
+
+            if (maxPrice != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("basePrice"), maxPrice));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));

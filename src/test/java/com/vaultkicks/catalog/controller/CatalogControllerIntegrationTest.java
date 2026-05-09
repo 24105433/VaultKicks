@@ -85,4 +85,39 @@ class CatalogControllerIntegrationTest {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].brand").value("Nike"));
     }
+
+    @Test
+    @DisplayName("TC-CAT-8: minPrice filters out products below the threshold")
+    void getProductsFiltersByMinPrice() throws Exception {
+        // Visible verified seed: AJ1 ₱8500 (Nike), Yeezy ₱12000 (Adidas), NB 990v5 ₱7200 (New Balance).
+        // minPrice=8000 should keep AJ1 + Yeezy and exclude NB 990v5. (Dunk Panda ₱6800 is PENDING, always hidden.)
+        mockMvc.perform(get("/api/catalog/products").param("minPrice", "8000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[?(@.sku == 'NB-990V5')]").isEmpty())
+                .andExpect(jsonPath("$.content[?(@.sku == 'NK-DUNK-PND')]").isEmpty());
+    }
+
+    @Test
+    @DisplayName("TC-CAT-9: maxPrice filters out products above the threshold")
+    void getProductsFiltersByMaxPrice() throws Exception {
+        // maxPrice=8000 should drop AJ1 (8500) and Yeezy (12000); only NB 990v5 (7200) remains.
+        mockMvc.perform(get("/api/catalog/products").param("maxPrice", "8000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].brand").value("New Balance"))
+                .andExpect(jsonPath("$.content[0].sku").value("NB-990V5"));
+    }
+
+    @Test
+    @DisplayName("TC-CAT-10: sort=basePrice,asc orders products by price ascending")
+    void getProductsSortByPriceAscending() throws Exception {
+        // Visible verified products by basePrice ascending: NB 990v5 (7200) → AJ1 (8500) → Yeezy (12000).
+        mockMvc.perform(get("/api/catalog/products").param("sort", "basePrice,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].sku").value("NB-990V5"))
+                .andExpect(jsonPath("$.content[1].sku").value("NK-AJ1-RB"))
+                .andExpect(jsonPath("$.content[2].sku").value("AD-YZY-350"));
+    }
 }

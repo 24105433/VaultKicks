@@ -6,6 +6,7 @@ import com.vaultkicks.catalog.service.CatalogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @RestController
@@ -30,8 +32,11 @@ public class CatalogController {
     public ResponseEntity<Page<ProductSummaryResponse>> list(
             @RequestParam(value = "q", required = false) String query,
             @RequestParam(value = "brand", required = false) String brand,
-            @PageableDefault(size = 20) Pageable pageable) {
-        Page<ProductSummaryResponse> page = catalogService.listProducts(pageable, query, brand);
+            @RequestParam(value = "minPrice", required = false) BigDecimal minPrice,
+            @RequestParam(value = "maxPrice", required = false) BigDecimal maxPrice,
+            @PageableDefault(size = 20, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        Page<ProductSummaryResponse> page = catalogService.listProducts(
+                pageable, query, brand, minPrice, maxPrice);
         return ResponseEntity.ok(page);
     }
 
