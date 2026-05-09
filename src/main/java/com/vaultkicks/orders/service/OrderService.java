@@ -107,7 +107,7 @@ public class OrderService {
                 variant.getId(),
                 product.getId(),
                 product.getSku(),
-                product.getBrand(),
+                product.getBrand().getName(),
                 product.getModel(),
                 product.getColorway(),
                 variant.getSizeLabel(),

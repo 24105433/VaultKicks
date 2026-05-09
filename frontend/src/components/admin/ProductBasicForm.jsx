@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { updateAdminProduct } from '../../api/admin.js';
+import BrandSelector from './BrandSelector.jsx';
 
 const CONDITIONS = [
   { value: 'NEW', label: 'New' },
@@ -115,13 +116,14 @@ export default function ProductBasicForm({ product, onUpdated }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-ink mb-1">Brand *</label>
-            <input
-              type="text"
+            <BrandSelector
               value={form.brand}
-              onChange={handleChange('brand')}
+              onChange={(newValue) => {
+                setForm((f) => ({ ...f, brand: newValue }));
+                setFieldErrors((errs) => ({ ...errs, brand: undefined }));
+                setSavedMessage(null);
+              }}
               disabled={submitting}
-              maxLength={100}
-              className="input-field"
             />
             {fieldErrors.brand && <p className="text-xs text-danger mt-1">{fieldErrors.brand}</p>}
           </div>

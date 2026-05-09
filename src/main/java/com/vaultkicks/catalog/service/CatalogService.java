@@ -63,7 +63,7 @@ public class CatalogService {
             if (q != null && !q.isBlank()) {
                 String pattern = "%" + q.toLowerCase().trim() + "%";
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("brand")), pattern),
+                        cb.like(cb.lower(root.get("brand").get("name")), pattern),
                         cb.like(cb.lower(root.get("model")), pattern),
                         cb.like(cb.lower(root.get("colorway")), pattern),
                         cb.like(cb.lower(root.get("sku")), pattern)
@@ -72,7 +72,7 @@ public class CatalogService {
 
             if (brand != null && !brand.isBlank()) {
                 predicates.add(cb.equal(
-                        cb.lower(root.get("brand")),
+                        cb.lower(root.get("brand").get("name")),
                         brand.toLowerCase().trim()
                 ));
             }
@@ -114,7 +114,7 @@ public class CatalogService {
         return new ProductSummaryResponse(
                 p.getId(),
                 p.getSku(),
-                p.getBrand(),
+                p.getBrand().getName(),
                 p.getModel(),
                 p.getColorway(),
                 p.getCondition(),
@@ -144,7 +144,7 @@ public class CatalogService {
         return new ProductDetailResponse(
                 p.getId(),
                 p.getSku(),
-                p.getBrand(),
+                p.getBrand().getName(),
                 p.getModel(),
                 p.getColorway(),
                 p.getDescription(),

@@ -199,7 +199,7 @@ public class CartService {
             variant.getId(),
             product.getId(),
             product.getSku(),
-            product.getBrand(),
+            product.getBrand().getName(),
             product.getModel(),
             product.getColorway(),
             product.getCondition(),

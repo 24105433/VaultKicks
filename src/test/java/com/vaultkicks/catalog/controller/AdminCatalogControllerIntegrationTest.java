@@ -85,7 +85,7 @@ class AdminCatalogControllerIntegrationTest {
     @DisplayName("TC-ADM-CAT-1: unauthenticated POST /api/admin/products returns 401")
     void unauthenticatedReturns401() throws Exception {
         CreateProductRequest req = new CreateProductRequest(
-            "TEST-001", "TestBrand", "TestModel", "Black", "desc",
+            "TEST-001", "Nike", "TestModel", "Black", "desc",
             ProductCondition.NEW, new BigDecimal("100.00"));
 
         mockMvc.perform(post("/api/admin/products")
@@ -101,7 +101,7 @@ class AdminCatalogControllerIntegrationTest {
         Cookie session = loginAsAdmin();
 
         CreateProductRequest req = new CreateProductRequest(
-            "TEST-NEW-001", "TestBrand", "TestModel", "Black", "Test description",
+            "TEST-NEW-001", "Nike", "TestModel", "Black", "Test description",
             ProductCondition.NEW, new BigDecimal("9999.99"));
 
         mockMvc.perform(post("/api/admin/products")
@@ -122,7 +122,7 @@ class AdminCatalogControllerIntegrationTest {
 
         // V4 seed has 'NK-AJ1-RB' already
         CreateProductRequest req = new CreateProductRequest(
-            "NK-AJ1-RB", "AnotherBrand", "AnotherModel", "Red", "dup",
+            "NK-AJ1-RB", "Adidas", "AnotherModel", "Red", "dup",
             ProductCondition.NEW, new BigDecimal("100.00"));
 
         mockMvc.perform(post("/api/admin/products")

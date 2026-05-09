@@ -29,7 +29,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
             WHERE p.verificationStatus = :status
               AND p.active = true
               AND (
-                LOWER(p.brand) LIKE LOWER(CONCAT('%', :q, '%'))
+                LOWER(p.brand.name) LIKE LOWER(CONCAT('%', :q, '%'))
                 OR LOWER(p.model) LIKE LOWER(CONCAT('%', :q, '%'))
                 OR LOWER(p.colorway) LIKE LOWER(CONCAT('%', :q, '%'))
                 OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :q, '%'))

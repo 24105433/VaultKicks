@@ -4,12 +4,15 @@ import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.catalog.dto.admin.*;
 import com.vaultkicks.catalog.entity.AuthenticityReview;
+import com.vaultkicks.catalog.entity.Brand;
 import com.vaultkicks.catalog.entity.Product;
 import com.vaultkicks.catalog.entity.ProductImage;
 import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.AuthenticityReviewRepository;
+import com.vaultkicks.catalog.repository.BrandRepository;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.VerificationStatus;
+import com.vaultkicks.common.exception.BusinessException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +37,7 @@ public class AdminCatalogService {
     private final ProductRepository productRepository;
     private final AuthenticityReviewRepository authenticityReviewRepository;
     private final UserRepository userRepository;
+    private final BrandRepository brandRepository;
 
     // ---------- Product CRUD ----------
 
@@ -44,7 +48,7 @@ public class AdminCatalogService {
 
         Product product = Product.builder()
             .sku(request.sku().trim())
-            .brand(request.brand().trim())
+            .brand(loadBrandByName(request.brand()))
             .model(request.model().trim())
             .colorway(request.colorway() != null ? request.colorway().trim() : null)
             .description(request.description())
@@ -72,7 +76,7 @@ public class AdminCatalogService {
     public AdminProductResponse updateProduct(UUID id, UpdateProductRequest request) {
         Product product = loadProduct(id);
 
-        if (request.brand() != null) product.setBrand(request.brand().trim());
+        if (request.brand() != null) product.setBrand(loadBrandByName(request.brand()));
         if (request.model() != null) product.setModel(request.model().trim());
         if (request.colorway() != null) product.setColorway(request.colorway().trim());
         if (request.description() != null) product.setDescription(request.description());
@@ -221,6 +225,12 @@ public class AdminCatalogService {
             .orElseThrow(() -> new IllegalStateException("Authenticated reviewer not found: " + email));
     }
 
+    private Brand loadBrandByName(String brandName) {
+        String trimmed = brandName == null ? "" : brandName.trim();
+        return brandRepository.findByNameIgnoreCase(trimmed)
+            .orElseThrow(() -> new BusinessException("BRAND_NOT_FOUND", "Brand not found: " + trimmed));
+    }
+
     private AdminProductResponse toAdminResponse(Product p) {
         List<AdminProductResponse.AdminSizeVariantResponse> variants = p.getSizeVariants().stream()
             .sorted(Comparator.comparing(SizeVariant::getSizeLabel))
@@ -248,7 +258,7 @@ public class AdminCatalogService {
         return new AdminProductResponse(
             p.getId(),
             p.getSku(),
-            p.getBrand(),
+            p.getBrand().getName(),
             p.getModel(),
             p.getColorway(),
             p.getDescription(),
