@@ -76,7 +76,7 @@ export default function AdminProductsPage() {
         </Link>
       </div>
 
-      <div className="border-b border-neutral-800 mb-6">
+      <div className="border-b border-cream-border mb-6">
         <div className="flex gap-6">
           {TABS.map((tab) => (
             <button
@@ -85,8 +85,8 @@ export default function AdminProductsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
                 activeTab === tab.id
-                  ? 'text-white border-white'
-                  : 'text-neutral-400 hover:text-white border-transparent'
+                  ? 'text-ink border-ink'
+                  : 'text-ink-soft hover:text-ink border-transparent'
               }`}
             >
               {tab.label}
@@ -96,25 +96,25 @@ export default function AdminProductsPage() {
       </div>
 
       {error && (
-        <div className="bg-red-950 border border-red-900 rounded-md p-4 mb-6">
-          <p className="text-sm text-red-300">
+        <div className="bg-danger-soft border border-danger/30 rounded-md p-4 mb-6">
+          <p className="text-sm text-danger">
             {error.status} {error.errorCode}: {error.message || 'Unknown error'}
           </p>
         </div>
       )}
 
       {loading ? (
-        <p className="text-neutral-400">Loading products…</p>
+        <p className="text-ink-soft">Loading products…</p>
       ) : filteredProducts.length === 0 ? (
         products.length === 0 ? (
           <div className="py-16 text-center">
             <h2 className="text-xl font-bold mb-2">No products yet</h2>
-            <p className="text-neutral-400 mb-6">Create your first product to get started.</p>
+            <p className="text-ink-soft mb-6">Create your first product to get started.</p>
             <Link to="/admin/products/new" className="btn-primary">+ New product</Link>
           </div>
         ) : (
           <div className="py-16 text-center">
-            <p className="text-neutral-400">No products match the current filter.</p>
+            <p className="text-ink-soft">No products match the current filter.</p>
           </div>
         )
       ) : (
@@ -131,20 +131,20 @@ export default function AdminProductsPage() {
               return (
                 <div
                   key={product.id}
-                  className={`bg-neutral-900 border rounded-lg p-5 ${
-                    !product.active ? 'opacity-60 border-neutral-900' : 'border-neutral-800'
+                  className={`bg-white border rounded-lg p-5 ${
+                    !product.active ? 'opacity-60 border-cream-border' : 'border-cream-border'
                   }`}
                 >
                   <div className="flex flex-wrap items-start gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <p className="text-xs uppercase tracking-wider text-neutral-500">{product.sku}</p>
-                        <span className="inline-flex items-center px-2.5 py-1 border rounded-full text-xs font-medium bg-neutral-800 border-neutral-700 text-neutral-300">
+                        <p className="text-xs uppercase tracking-wider text-ink-soft">{product.sku}</p>
+                        <span className="inline-flex items-center px-2.5 py-1 border rounded-full text-xs font-medium bg-cream-dark border-cream-border text-ink">
                           {CONDITION_LABELS[product.condition] || product.condition}
                         </span>
                         <AdminProductStatusPill status={product.verificationStatus} />
                         {!product.active && (
-                          <span className="inline-flex items-center px-2 py-0.5 bg-neutral-800 border border-neutral-700 rounded text-xs text-neutral-400">
+                          <span className="inline-flex items-center px-2 py-0.5 bg-cream-dark border border-cream-border rounded text-xs text-ink-soft">
                             Deactivated
                           </span>
                         )}
@@ -152,16 +152,16 @@ export default function AdminProductsPage() {
                       <p className="font-semibold text-base">
                         {product.brand} {product.model}
                       </p>
-                      <p className="text-sm text-neutral-400">
+                      <p className="text-sm text-ink-soft">
                         {product.colorway || '—'}
                       </p>
-                      <p className="text-sm text-neutral-400 mt-1">
+                      <p className="text-sm text-ink-soft mt-1">
                         {variantCount} variant{variantCount === 1 ? '' : 's'}, {totalStock} in stock
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="font-semibold text-lg">{formatPeso(product.basePrice)}</p>
-                      <p className="text-xs text-neutral-500 mt-1">
+                      <p className="text-xs text-ink-soft mt-1">
                         Updated {new Date(product.updatedAt).toLocaleDateString()}
                       </p>
                     </div>
@@ -174,7 +174,7 @@ export default function AdminProductsPage() {
                           type="button"
                           onClick={() => handleDeactivate(product.id)}
                           disabled={isBusy}
-                          className="bg-red-900 hover:bg-red-800 text-red-100 px-3 py-1.5 rounded transition-colors text-xs"
+                          className="bg-danger hover:bg-danger/90 text-white px-3 py-1.5 rounded transition-colors text-xs"
                         >
                           {isBusy ? 'Deactivating…' : 'Yes, deactivate'}
                         </button>
@@ -182,7 +182,7 @@ export default function AdminProductsPage() {
                           type="button"
                           onClick={() => setConfirmingDeactivate(null)}
                           disabled={isBusy}
-                          className="text-neutral-400 hover:text-white px-3 py-1.5 text-xs"
+                          className="text-ink-soft hover:text-ink px-3 py-1.5 text-xs"
                         >
                           Cancel
                         </button>
@@ -192,7 +192,7 @@ export default function AdminProductsPage() {
                         <button
                           type="button"
                           onClick={() => navigate(`/admin/products/${product.id}/edit`)}
-                          className="text-neutral-400 hover:text-white"
+                          className="text-ink-soft hover:text-ink"
                         >
                           Edit
                         </button>
@@ -200,7 +200,7 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => setConfirmingDeactivate(product.id)}
-                            className="text-red-400 hover:text-red-300 ml-auto"
+                            className="text-danger hover:text-danger/80 ml-auto"
                           >
                             Deactivate
                           </button>

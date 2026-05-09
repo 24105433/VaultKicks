@@ -95,15 +95,15 @@ export default function ProductBasicForm({ product, onUpdated }) {
   };
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6">
+    <div className="bg-white border border-cream-border rounded-lg p-6">
       <h2 className="font-semibold text-lg mb-1">Basic info</h2>
-      <p className="text-sm text-neutral-500 mb-5">
+      <p className="text-sm text-ink-soft mb-5">
         SKU is set when creating the product and cannot be changed.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">SKU</label>
+          <label className="block text-sm font-medium text-ink mb-1">SKU</label>
           <input
             type="text"
             value={product.sku}
@@ -114,7 +114,7 @@ export default function ProductBasicForm({ product, onUpdated }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Brand *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Brand *</label>
             <input
               type="text"
               value={form.brand}
@@ -123,10 +123,10 @@ export default function ProductBasicForm({ product, onUpdated }) {
               maxLength={100}
               className="input-field"
             />
-            {fieldErrors.brand && <p className="text-xs text-red-400 mt-1">{fieldErrors.brand}</p>}
+            {fieldErrors.brand && <p className="text-xs text-danger mt-1">{fieldErrors.brand}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Model *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Model *</label>
             <input
               type="text"
               value={form.model}
@@ -135,12 +135,12 @@ export default function ProductBasicForm({ product, onUpdated }) {
               maxLength={150}
               className="input-field"
             />
-            {fieldErrors.model && <p className="text-xs text-red-400 mt-1">{fieldErrors.model}</p>}
+            {fieldErrors.model && <p className="text-xs text-danger mt-1">{fieldErrors.model}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Colorway</label>
+          <label className="block text-sm font-medium text-ink mb-1">Colorway</label>
           <input
             type="text"
             value={form.colorway}
@@ -153,7 +153,7 @@ export default function ProductBasicForm({ product, onUpdated }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Condition *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
             <select
               value={form.condition}
               onChange={handleChange('condition')}
@@ -166,7 +166,7 @@ export default function ProductBasicForm({ product, onUpdated }) {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Base price (₱) *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Base price (₱) *</label>
             <input
               type="number"
               step="0.01"
@@ -176,12 +176,12 @@ export default function ProductBasicForm({ product, onUpdated }) {
               disabled={submitting}
               className="input-field"
             />
-            {fieldErrors.basePrice && <p className="text-xs text-red-400 mt-1">{fieldErrors.basePrice}</p>}
+            {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Description</label>
+          <label className="block text-sm font-medium text-ink mb-1">Description</label>
           <textarea
             value={form.description}
             onChange={handleChange('description')}
@@ -193,7 +193,7 @@ export default function ProductBasicForm({ product, onUpdated }) {
         </div>
 
         {error && (
-          <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-3 py-2">
+          <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-3 py-2">
             {error}
           </p>
         )}
@@ -207,7 +207,7 @@ export default function ProductBasicForm({ product, onUpdated }) {
             {submitting ? 'Saving…' : 'Save changes'}
           </button>
           {savedMessage && (
-            <p className="text-sm text-green-400">{savedMessage}</p>
+            <p className="text-sm text-success">{savedMessage}</p>
           )}
         </div>
       </form>

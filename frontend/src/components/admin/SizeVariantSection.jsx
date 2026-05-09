@@ -18,14 +18,14 @@ export default function SizeVariantSection({ product, onUpdated }) {
     });
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-6">
+    <div className="bg-white border border-cream-border rounded-lg p-6">
       <h2 className="font-semibold text-lg mb-1">Size variants</h2>
-      <p className="text-sm text-neutral-500 mb-5">
+      <p className="text-sm text-ink-soft mb-5">
         Add or update variants by size label. Each variant has its own stock and optional price override.
       </p>
 
       {activeVariants.length === 0 ? (
-        <p className="text-sm text-neutral-500 mb-6">No active variants. Add one below.</p>
+        <p className="text-sm text-ink-soft mb-6">No active variants. Add one below.</p>
       ) : (
         <div className="space-y-2 mb-6">
           {activeVariants.map((variant) => (
@@ -92,14 +92,14 @@ function VariantRow({ productId, variant, onUpdated }) {
   };
 
   return (
-    <div className="bg-neutral-950 border border-neutral-800 rounded p-4">
+    <div className="bg-cream-dark border border-cream-border rounded p-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-shrink-0">
-          <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">Size</p>
+          <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">Size</p>
           <p className="font-medium font-mono">{variant.sizeLabel}</p>
         </div>
         <div className="flex-1 min-w-[8rem]">
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Stock on hand
           </label>
           <input
@@ -112,15 +112,15 @@ function VariantRow({ productId, variant, onUpdated }) {
           />
         </div>
         <div className="flex-1 min-w-[8rem]">
-          <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">Committed</p>
-          <p className="text-sm text-neutral-400 py-2">{variant.committedQty}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">Committed</p>
+          <p className="text-sm text-ink-soft py-2">{variant.committedQty}</p>
         </div>
         <div className="flex-1 min-w-[8rem]">
-          <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">Available</p>
-          <p className="text-sm text-neutral-300 py-2 font-medium">{variant.availableStock}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">Available</p>
+          <p className="text-sm text-ink py-2 font-medium">{variant.availableStock}</p>
         </div>
         <div className="flex-1 min-w-[10rem]">
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Price override (₱)
           </label>
           <input
@@ -135,7 +135,7 @@ function VariantRow({ productId, variant, onUpdated }) {
           />
         </div>
         <div className="flex-shrink-0">
-          <p className="text-xs uppercase tracking-wider text-neutral-500 mb-1">Effective</p>
+          <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">Effective</p>
           <p className="text-sm font-semibold py-2">{formatPeso(variant.effectivePrice)}</p>
         </div>
       </div>
@@ -156,7 +156,7 @@ function VariantRow({ productId, variant, onUpdated }) {
               type="button"
               onClick={handleDeactivate}
               disabled={deactivating}
-              className="bg-red-900 hover:bg-red-800 text-red-100 px-3 py-1.5 rounded transition-colors text-xs"
+              className="bg-danger hover:bg-danger/90 text-white px-3 py-1.5 rounded transition-colors text-xs"
             >
               {deactivating ? 'Deactivating…' : 'Yes, deactivate'}
             </button>
@@ -164,7 +164,7 @@ function VariantRow({ productId, variant, onUpdated }) {
               type="button"
               onClick={() => setConfirmingDeactivate(false)}
               disabled={deactivating}
-              className="text-neutral-400 hover:text-white px-3 py-1.5 text-xs"
+              className="text-ink-soft hover:text-ink px-3 py-1.5 text-xs"
             >
               Cancel
             </button>
@@ -174,7 +174,7 @@ function VariantRow({ productId, variant, onUpdated }) {
             type="button"
             onClick={() => setConfirmingDeactivate(true)}
             disabled={saving}
-            className="text-red-400 hover:text-red-300 ml-auto"
+            className="text-danger hover:text-danger/80 ml-auto"
           >
             Deactivate
           </button>
@@ -182,7 +182,7 @@ function VariantRow({ productId, variant, onUpdated }) {
       </div>
 
       {error && (
-        <p className="text-xs text-red-400 mt-2">{error}</p>
+        <p className="text-xs text-danger mt-2">{error}</p>
       )}
     </div>
   );
@@ -234,11 +234,11 @@ function AddVariantForm({ productId, existingLabels, onUpdated }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-neutral-950 border border-dashed border-neutral-700 rounded p-4">
+    <form onSubmit={handleSubmit} className="bg-cream-dark border border-dashed border-cream-border rounded p-4">
       <p className="text-sm font-medium mb-3">+ Add new size variant</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Size label
           </label>
           <input
@@ -253,10 +253,10 @@ function AddVariantForm({ productId, existingLabels, onUpdated }) {
             placeholder="e.g. US 9"
             className="input-field !py-1.5 text-sm"
           />
-          {fieldErrors.sizeLabel && <p className="text-xs text-red-400 mt-1">{fieldErrors.sizeLabel}</p>}
+          {fieldErrors.sizeLabel && <p className="text-xs text-danger mt-1">{fieldErrors.sizeLabel}</p>}
         </div>
         <div>
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Stock on hand
           </label>
           <input
@@ -271,10 +271,10 @@ function AddVariantForm({ productId, existingLabels, onUpdated }) {
             placeholder="5"
             className="input-field !py-1.5 text-sm"
           />
-          {fieldErrors.stockOnHand && <p className="text-xs text-red-400 mt-1">{fieldErrors.stockOnHand}</p>}
+          {fieldErrors.stockOnHand && <p className="text-xs text-danger mt-1">{fieldErrors.stockOnHand}</p>}
         </div>
         <div>
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Price override (₱)
           </label>
           <input
@@ -291,7 +291,7 @@ function AddVariantForm({ productId, existingLabels, onUpdated }) {
       </div>
 
       {error && (
-        <p className="text-sm text-red-400 mt-3">{error}</p>
+        <p className="text-sm text-danger mt-3">{error}</p>
       )}
 
       <button

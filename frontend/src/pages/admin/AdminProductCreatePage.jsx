@@ -76,23 +76,23 @@ export default function AdminProductCreatePage() {
 
   return (
     <div className="max-w-2xl">
-      <Link to="/admin/products" className="text-sm text-neutral-400 hover:text-white mb-4 inline-block">
+      <Link to="/admin/products" className="text-sm text-ink-soft hover:text-ink mb-4 inline-block">
         ← Back to products
       </Link>
       <h1 className="text-3xl font-bold mb-2">New product</h1>
-      <p className="text-sm text-neutral-400 mb-8">
+      <p className="text-sm text-ink-soft mb-8">
         Create the basic record. Add size variants and images on the next page.
       </p>
 
       {error && (
-        <p className="text-sm text-red-400 bg-red-950 border border-red-900 rounded px-4 py-3 mb-6">
+        <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-4 py-3 mb-6">
           {error}
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5 bg-neutral-900 border border-neutral-800 rounded-lg p-6">
+      <form onSubmit={handleSubmit} className="space-y-5 bg-white border border-cream-border rounded-lg p-6">
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">SKU *</label>
+          <label className="block text-sm font-medium text-ink mb-1">SKU *</label>
           <input
             type="text"
             value={form.sku}
@@ -102,12 +102,12 @@ export default function AdminProductCreatePage() {
             placeholder="e.g. NK-AJ1-RB"
             className="input-field"
           />
-          {fieldErrors.sku && <p className="text-xs text-red-400 mt-1">{fieldErrors.sku}</p>}
+          {fieldErrors.sku && <p className="text-xs text-danger mt-1">{fieldErrors.sku}</p>}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Brand *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Brand *</label>
             <input
               type="text"
               value={form.brand}
@@ -117,10 +117,10 @@ export default function AdminProductCreatePage() {
               placeholder="Nike"
               className="input-field"
             />
-            {fieldErrors.brand && <p className="text-xs text-red-400 mt-1">{fieldErrors.brand}</p>}
+            {fieldErrors.brand && <p className="text-xs text-danger mt-1">{fieldErrors.brand}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Model *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Model *</label>
             <input
               type="text"
               value={form.model}
@@ -130,12 +130,12 @@ export default function AdminProductCreatePage() {
               placeholder="Air Jordan 1 Retro High"
               className="input-field"
             />
-            {fieldErrors.model && <p className="text-xs text-red-400 mt-1">{fieldErrors.model}</p>}
+            {fieldErrors.model && <p className="text-xs text-danger mt-1">{fieldErrors.model}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Colorway</label>
+          <label className="block text-sm font-medium text-ink mb-1">Colorway</label>
           <input
             type="text"
             value={form.colorway}
@@ -145,12 +145,12 @@ export default function AdminProductCreatePage() {
             placeholder="Chicago"
             className="input-field"
           />
-          {fieldErrors.colorway && <p className="text-xs text-red-400 mt-1">{fieldErrors.colorway}</p>}
+          {fieldErrors.colorway && <p className="text-xs text-danger mt-1">{fieldErrors.colorway}</p>}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Condition *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
             <select
               value={form.condition}
               onChange={handleChange('condition')}
@@ -161,10 +161,10 @@ export default function AdminProductCreatePage() {
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
-            {fieldErrors.condition && <p className="text-xs text-red-400 mt-1">{fieldErrors.condition}</p>}
+            {fieldErrors.condition && <p className="text-xs text-danger mt-1">{fieldErrors.condition}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-300 mb-1">Base price (₱) *</label>
+            <label className="block text-sm font-medium text-ink mb-1">Base price (₱) *</label>
             <input
               type="number"
               step="0.01"
@@ -175,12 +175,12 @@ export default function AdminProductCreatePage() {
               placeholder="8500"
               className="input-field"
             />
-            {fieldErrors.basePrice && <p className="text-xs text-red-400 mt-1">{fieldErrors.basePrice}</p>}
+            {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-neutral-300 mb-1">Description</label>
+          <label className="block text-sm font-medium text-ink mb-1">Description</label>
           <textarea
             value={form.description}
             onChange={handleChange('description')}
@@ -190,7 +190,7 @@ export default function AdminProductCreatePage() {
             placeholder="Optional. Up to 5000 characters."
             className="input-field resize-none"
           />
-          {fieldErrors.description && <p className="text-xs text-red-400 mt-1">{fieldErrors.description}</p>}
+          {fieldErrors.description && <p className="text-xs text-danger mt-1">{fieldErrors.description}</p>}
         </div>
 
         <div className="flex gap-3 pt-2">

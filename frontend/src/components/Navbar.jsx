@@ -42,6 +42,11 @@ export default function Navbar() {
               >
                 {user?.firstName || user?.email}
               </NavLink>
+              {user?.role === 'ADMIN' && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  Admin
+                </NavLink>
+              )}
               <NavLink to="/orders" className={navLinkClass}>
                 Orders
               </NavLink>

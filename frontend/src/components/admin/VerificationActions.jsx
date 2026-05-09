@@ -46,39 +46,39 @@ export default function VerificationActions({ product, onUpdated }) {
   const bannerContent = (() => {
     if (product.verificationStatus === 'PENDING') {
       return {
-        bgClass: 'bg-amber-950 border-amber-900',
-        textClass: 'text-amber-200',
+        bgClass: 'bg-warning-soft border-warning/30',
+        textClass: 'text-warning',
         title: 'Pending verification',
         description: 'Review this product and decide whether to verify or reject it.',
         primaryButton: 'Verify product',
         primaryAction: handleVerify,
-        primaryClass: 'bg-green-700 hover:bg-green-600 text-white',
+        primaryClass: 'bg-success hover:bg-success/90 text-white',
         secondaryButton: 'Reject',
         secondaryAction: () => setRejectModalOpen(true),
-        secondaryClass: 'bg-red-900 hover:bg-red-800 text-red-100',
+        secondaryClass: 'bg-danger hover:bg-danger/90 text-white',
       };
     }
     if (product.verificationStatus === 'AUTHENTIC_VERIFIED') {
       return {
-        bgClass: 'bg-green-950 border-green-900',
-        textClass: 'text-green-200',
+        bgClass: 'bg-success-soft border-success/30',
+        textClass: 'text-success',
         title: 'This product is verified',
         description: 'It is currently visible to customers in the catalog.',
         primaryButton: null,
         secondaryButton: 'Reject',
         secondaryAction: () => setRejectModalOpen(true),
-        secondaryClass: 'bg-red-900 hover:bg-red-800 text-red-100 text-xs px-3 py-1.5',
+        secondaryClass: 'bg-danger hover:bg-danger/90 text-white text-xs px-3 py-1.5',
       };
     }
     if (product.verificationStatus === 'REJECTED') {
       return {
-        bgClass: 'bg-red-950 border-red-900',
-        textClass: 'text-red-200',
+        bgClass: 'bg-danger-soft border-danger/30',
+        textClass: 'text-danger',
         title: 'This product was rejected',
         description: 'It is hidden from the catalog. Verify if you want to reverse this.',
         primaryButton: 'Verify product',
         primaryAction: handleVerify,
-        primaryClass: 'bg-green-700 hover:bg-green-600 text-white',
+        primaryClass: 'bg-success hover:bg-success/90 text-white',
         secondaryButton: null,
       };
     }
@@ -120,7 +120,7 @@ export default function VerificationActions({ product, onUpdated }) {
           </div>
         </div>
         {generalError && (
-          <p className="text-sm text-red-300 mt-3">{generalError}</p>
+          <p className="text-sm text-danger mt-3">{generalError}</p>
         )}
       </div>
 
@@ -130,7 +130,7 @@ export default function VerificationActions({ product, onUpdated }) {
         title="Reject product"
         maxWidth="max-w-xl"
       >
-        <p className="text-sm text-neutral-400 mb-4">
+        <p className="text-sm text-ink-soft mb-4">
           Provide a reason for rejecting this product. The reason will be saved with the verification record.
         </p>
         <textarea
@@ -146,14 +146,14 @@ export default function VerificationActions({ product, onUpdated }) {
           className="input-field resize-none w-full"
         />
         {rejectError && (
-          <p className="text-xs text-red-400 mt-1">{rejectError}</p>
+          <p className="text-xs text-danger mt-1">{rejectError}</p>
         )}
         <div className="flex gap-3 mt-4">
           <button
             type="button"
             onClick={handleReject}
             disabled={rejectSubmitting}
-            className="bg-red-900 hover:bg-red-800 text-red-100 px-4 py-2 rounded transition-colors text-sm font-medium"
+            className="bg-danger hover:bg-danger/90 text-white px-4 py-2 rounded transition-colors text-sm font-medium"
           >
             {rejectSubmitting ? 'Rejecting…' : 'Confirm rejection'}
           </button>

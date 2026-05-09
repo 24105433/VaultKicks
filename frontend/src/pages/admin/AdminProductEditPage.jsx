@@ -36,7 +36,7 @@ export default function AdminProductEditPage() {
     setProduct(updatedProduct);
   };
 
-  if (loading) return <p className="text-neutral-400">Loading product…</p>;
+  if (loading) return <p className="text-ink-soft">Loading product…</p>;
 
   if (error) {
     if (error.status === 404) {
@@ -48,9 +48,9 @@ export default function AdminProductEditPage() {
       );
     }
     return (
-      <div className="bg-red-950 border border-red-900 rounded-md p-6">
-        <p className="font-semibold text-red-300">Error loading product</p>
-        <p className="text-sm text-red-400 mt-1">
+      <div className="bg-danger-soft border border-danger/30 rounded-md p-6">
+        <p className="font-semibold text-danger">Error loading product</p>
+        <p className="text-sm text-danger mt-1">
           {error.status} {error.errorCode}: {error.message}
         </p>
       </div>
@@ -59,23 +59,23 @@ export default function AdminProductEditPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Link to="/admin/products" className="text-sm text-neutral-400 hover:text-white inline-block">
+      <Link to="/admin/products" className="text-sm text-ink-soft hover:text-ink inline-block">
         ← Back to products
       </Link>
 
       <div>
         <div className="flex flex-wrap items-center gap-3 mb-2">
-          <p className="text-xs uppercase tracking-wider text-neutral-500 font-mono">{product.sku}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-soft font-mono">{product.sku}</p>
           <AdminProductStatusPill status={product.verificationStatus} />
           {!product.active && (
-            <span className="inline-flex items-center px-2 py-0.5 bg-neutral-800 border border-neutral-700 rounded text-xs text-neutral-400">
+            <span className="inline-flex items-center px-2 py-0.5 bg-cream-dark border border-cream-border rounded text-xs text-ink-soft">
               Deactivated
             </span>
           )}
         </div>
         <h1 className="text-3xl font-bold">{product.brand} {product.model}</h1>
         {product.colorway && (
-          <p className="text-neutral-400">{product.colorway}</p>
+          <p className="text-ink-soft">{product.colorway}</p>
         )}
       </div>
 

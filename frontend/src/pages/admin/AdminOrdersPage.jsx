@@ -83,7 +83,7 @@ export default function AdminOrdersPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
         <div>
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Customer email
           </label>
           <input
@@ -95,7 +95,7 @@ export default function AdminOrdersPage() {
           />
         </div>
         <div>
-          <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-1">
+          <label className="block text-xs uppercase tracking-wider text-ink-soft mb-1">
             Order #
           </label>
           <input
@@ -108,7 +108,7 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
-      <div className="border-b border-neutral-800 mb-6">
+      <div className="border-b border-cream-border mb-6">
         <div className="flex gap-6">
           {TABS.map((tab) => (
             <button
@@ -117,8 +117,8 @@ export default function AdminOrdersPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
                 activeTab === tab.id
-                  ? 'text-white border-white'
-                  : 'text-neutral-400 hover:text-white border-transparent'
+                  ? 'text-ink border-ink'
+                  : 'text-ink-soft hover:text-ink border-transparent'
               }`}
             >
               {tab.label}
@@ -128,22 +128,22 @@ export default function AdminOrdersPage() {
       </div>
 
       {error && (
-        <div className="bg-red-950 border border-red-900 rounded-md p-4 mb-6">
-          <p className="text-sm text-red-300">
+        <div className="bg-danger-soft border border-danger/30 rounded-md p-4 mb-6">
+          <p className="text-sm text-danger">
             {error.status} {error.errorCode}: {error.message || 'Unknown error'}
           </p>
         </div>
       )}
 
       {loading ? (
-        <p className="text-neutral-400">Loading orders…</p>
+        <p className="text-ink-soft">Loading orders…</p>
       ) : orders.length === 0 ? (
         <div className="py-16 text-center">
-          <p className="text-neutral-400">No orders match the current filters.</p>
+          <p className="text-ink-soft">No orders match the current filters.</p>
         </div>
       ) : (
         <>
-          <p className="text-sm text-neutral-500 mb-3">
+          <p className="text-sm text-ink-soft mb-3">
             Showing {orders.length} of {totalElements} matching orders
           </p>
           <div className="space-y-3">
@@ -166,33 +166,33 @@ function AdminOrderCard({ order }) {
   return (
     <Link
       to={`/admin/orders/${order.id}`}
-      className="block bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden hover:border-neutral-700 transition-colors"
+      className="block bg-white border border-cream-border rounded-lg overflow-hidden hover:border-ink-soft transition-colors"
     >
-      <div className="bg-neutral-950 border-b border-neutral-800 px-5 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <div className="bg-cream-dark border-b border-cream-border px-5 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-6">
           <div>
-            <p className="text-neutral-500 uppercase tracking-wider mb-0.5">Placed</p>
-            <p className="text-neutral-300">
+            <p className="text-ink-soft uppercase tracking-wider mb-0.5">Placed</p>
+            <p className="text-ink">
               {new Date(order.createdAt).toLocaleDateString(undefined, {
                 year: 'numeric', month: 'short', day: 'numeric',
               })}
             </p>
           </div>
           <div>
-            <p className="text-neutral-500 uppercase tracking-wider mb-0.5">Total</p>
-            <p className="text-neutral-300 font-medium">{formatPeso(order.totalAmount)}</p>
+            <p className="text-ink-soft uppercase tracking-wider mb-0.5">Total</p>
+            <p className="text-ink font-medium">{formatPeso(order.totalAmount)}</p>
           </div>
           <div>
-            <p className="text-neutral-500 uppercase tracking-wider mb-0.5">Order #</p>
-            <p className="text-neutral-300 font-mono">#{order.id.slice(0, 8)}</p>
+            <p className="text-ink-soft uppercase tracking-wider mb-0.5">Order #</p>
+            <p className="text-ink font-mono">#{order.id.slice(0, 8)}</p>
           </div>
         </div>
-        <span className="text-neutral-400">View details →</span>
+        <span className="text-ink-soft">View details →</span>
       </div>
       <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-wrap">
           <OrderStatusPill status={order.status} />
-          <span className="text-sm text-neutral-400">
+          <span className="text-sm text-ink-soft">
             {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
           </span>
         </div>
@@ -200,7 +200,7 @@ function AdminOrderCard({ order }) {
           <p className="text-sm font-medium">
             {order.customerFirstName} {order.customerLastName}
           </p>
-          <p className="text-xs text-neutral-500">{order.customerEmail}</p>
+          <p className="text-xs text-ink-soft">{order.customerEmail}</p>
         </div>
       </div>
     </Link>
