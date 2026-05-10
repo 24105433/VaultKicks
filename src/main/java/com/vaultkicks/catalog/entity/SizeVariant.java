@@ -27,8 +27,8 @@ import java.util.Objects;
 public class SizeVariant extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
-    private Product product;
+    @JoinColumn(name = "colorway_id", nullable = false)
+    private Colorway colorway;
 
     @Column(name = "size_label", nullable = false, length = 20)
     private String sizeLabel;
@@ -64,10 +64,10 @@ public class SizeVariant extends BaseEntity {
     }
 
     /**
-     * Effective price: override if set, otherwise the product's base price.
+     * Effective price: override if set, otherwise the colorway's base price.
      */
     public BigDecimal effectivePrice() {
-        return priceOverride != null ? priceOverride : product.getBasePrice();
+        return priceOverride != null ? priceOverride : colorway.getBasePrice();
     }
 
     @Override

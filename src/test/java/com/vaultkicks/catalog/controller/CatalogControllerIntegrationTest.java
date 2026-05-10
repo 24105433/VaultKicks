@@ -1,5 +1,7 @@
 package com.vaultkicks.catalog.controller;
 
+import com.vaultkicks.catalog.entity.Colorway;
+import com.vaultkicks.catalog.repository.ProductRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,7 +9,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,11 +22,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Transactional
 @DisplayName("Public catalog endpoints")
 class CatalogControllerIntegrationTest {
 
+    private static final UUID AJ1_PRODUCT_ID =
+            UUID.fromString("11111111-1111-1111-1111-111111111111");
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ProductRepository productRepository;
 
     @Test
     @DisplayName("TC-CAT-1: GET /api/catalog/products returns 200 without auth (public)")
@@ -119,5 +133,43 @@ class CatalogControllerIntegrationTest {
                 .andExpect(jsonPath("$.content[0].sku").value("NB-990V5"))
                 .andExpect(jsonPath("$.content[1].sku").value("NK-AJ1-RB"))
                 .andExpect(jsonPath("$.content[2].sku").value("AD-YZY-350"));
+    }
+
+    @Test
+    @DisplayName("TC-CAT-11: one catalog row per product when multiple colorways exist")
+    void listPublic_oneEntryPerProduct_withTwoColorways() throws Exception {
+        var product = productRepository.findWithDetailsById(AJ1_PRODUCT_ID).orElseThrow();
+        Colorway second = Colorway.builder()
+                .product(product)
+                .sku("NK-AJ1-EXTRA-CW")
+                .name("Shadow")
+                .basePrice(new BigDecimal("8800.00"))
+                .active(true)
+                .build();
+        product.getColorways().add(second);
+        productRepository.save(product);
+
+        mockMvc.perform(get("/api/catalog/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3));
+    }
+
+    @Test
+    @DisplayName("TC-CAT-12: search q matches colorway name")
+    void search_matches_colorway_name() throws Exception {
+        var product = productRepository.findWithDetailsById(AJ1_PRODUCT_ID).orElseThrow();
+        Colorway bred = Colorway.builder()
+                .product(product)
+                .sku("NK-AJ1-BRED-SEARCH")
+                .name("Bred")
+                .basePrice(new BigDecimal("9000.00"))
+                .active(true)
+                .build();
+        product.getColorways().add(bred);
+        productRepository.save(product);
+
+        mockMvc.perform(get("/api/catalog/products").param("q", "Bred"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem("11111111-1111-1111-1111-111111111111")));
     }
 }

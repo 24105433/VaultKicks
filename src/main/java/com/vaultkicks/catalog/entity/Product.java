@@ -20,6 +20,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Formula;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -35,9 +37,6 @@ import java.util.Objects;
 @Builder
 public class Product extends BaseEntity {
 
-    @Column(nullable = false, unique = true, length = 50)
-    private String sku;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "brand_id", nullable = false)
     private Brand brand;
@@ -45,18 +44,12 @@ public class Product extends BaseEntity {
     @Column(nullable = false, length = 150)
     private String model;
 
-    @Column(length = 150)
-    private String colorway;
-
     @Column(columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "product_condition", nullable = false, length = 20)
     private ProductCondition condition;
-
-    @Column(name = "base_price", nullable = false, precision = 10, scale = 2)
-    private BigDecimal basePrice;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false, length = 30)
@@ -67,15 +60,18 @@ public class Product extends BaseEntity {
     @Builder.Default
     private boolean active = true;
 
-    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @OrderBy("sortOrder ASC")
-    @Builder.Default
-    private List<ProductImage> images = new ArrayList<>();
+    /**
+     * Read-only: base price of the earliest-created colorway — used for catalog sort by {@code basePrice}
+     * without denormalizing a column on {@code products}.
+     */
+    @Formula("(select c.base_price from colorways c where c.product_id = id order by c.created_at asc limit 1)")
+    private BigDecimal sortBasePrice;
 
+    @BatchSize(size = 64)
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @OrderBy("sizeLabel ASC")
+    @OrderBy("createdAt ASC")
     @Builder.Default
-    private List<SizeVariant> sizeVariants = new ArrayList<>();
+    private List<Colorway> colorways = new ArrayList<>();
 
     /**
      * IC-03: a product can be sold to customers only if verified.

@@ -96,8 +96,9 @@ public class OrderService {
 
     private OrderDetailResponse.OrderItemDetail toItemDetail(OrderItem item) {
         SizeVariant variant = item.getSizeVariant();
-        Product product = variant.getProduct();
-        String primaryImage = product.getImages().stream()
+        var colorway = variant.getColorway();
+        Product product = colorway.getProduct();
+        String primaryImage = colorway.getImages().stream()
                 .min(Comparator.comparingInt(ProductImage::getSortOrder))
                 .map(ProductImage::getImageUrl)
                 .orElse(null);
@@ -106,10 +107,10 @@ public class OrderService {
                 item.getId(),
                 variant.getId(),
                 product.getId(),
-                product.getSku(),
+                colorway.getSku(),
                 product.getBrand().getName(),
                 product.getModel(),
-                product.getColorway(),
+                colorway.getName(),
                 variant.getSizeLabel(),
                 primaryImage,
                 item.getQuantity(),

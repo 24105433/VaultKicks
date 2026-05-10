@@ -6,11 +6,13 @@ import com.vaultkicks.catalog.dto.CreateVariantInput;
 import com.vaultkicks.catalog.dto.admin.*;
 import com.vaultkicks.catalog.entity.AuthenticityReview;
 import com.vaultkicks.catalog.entity.Brand;
+import com.vaultkicks.catalog.entity.Colorway;
 import com.vaultkicks.catalog.entity.Product;
 import com.vaultkicks.catalog.entity.ProductImage;
 import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.AuthenticityReviewRepository;
 import com.vaultkicks.catalog.repository.BrandRepository;
+import com.vaultkicks.catalog.repository.ColorwayRepository;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.VerificationStatus;
 import com.vaultkicks.common.exception.BusinessException;
@@ -38,6 +40,7 @@ import java.util.UUID;
 public class AdminCatalogService {
 
     private final ProductRepository productRepository;
+    private final ColorwayRepository colorwayRepository;
     private final AuthenticityReviewRepository authenticityReviewRepository;
     private final UserRepository userRepository;
     private final BrandRepository brandRepository;
@@ -45,46 +48,63 @@ public class AdminCatalogService {
     // ---------- Product CRUD ----------
 
     public AdminProductResponse createProduct(CreateProductRequest request) {
-        if (productRepository.findBySku(request.sku()).isPresent()) {
-            throw new IllegalArgumentException("SKU already exists: " + request.sku());
+        CreateColorwayInput cwReq = request.firstColorway();
+        if (colorwayRepository.existsBySkuIgnoreCase(cwReq.sku())) {
+            throw new BusinessException("SKU_ALREADY_EXISTS", "SKU already exists: " + cwReq.sku());
         }
 
         Set<String> seenLabels = new HashSet<>();
-        for (CreateVariantInput v : request.variants()) {
+        for (CreateVariantInput v : cwReq.variants()) {
             String normalized = v.sizeLabel().trim().toLowerCase();
             if (!seenLabels.add(normalized)) {
                 throw new BusinessException("DUPLICATE_SIZE_LABEL",
-                    "Size labels must be unique within a product: " + v.sizeLabel().trim());
+                        "Size labels must be unique within a product: " + v.sizeLabel().trim());
             }
         }
 
         Product product = Product.builder()
-            .sku(request.sku().trim())
-            .brand(loadBrandByName(request.brand()))
-            .model(request.model().trim())
-            .colorway(request.colorway() != null ? request.colorway().trim() : null)
-            .description(request.description())
-            .condition(request.condition())
-            .basePrice(request.basePrice())
-            .verificationStatus(VerificationStatus.PENDING)  // forced — admin cannot create pre-verified
-            .active(true)
-            .build();
-
-        for (CreateVariantInput v : request.variants()) {
-            SizeVariant sv = SizeVariant.builder()
-                .product(product)
-                .sizeLabel(v.sizeLabel().trim())
-                .stockOnHand(v.stockOnHand())
-                .committedQty(0)
-                .priceOverride(v.priceOverride())
+                .brand(loadBrandByName(request.brand()))
+                .model(request.model().trim())
+                .description(request.description())
+                .condition(request.condition())
+                .verificationStatus(VerificationStatus.PENDING)  // forced — admin cannot create pre-verified
                 .active(true)
                 .build();
-            product.getSizeVariants().add(sv);
+
+        Colorway colorway = Colorway.builder()
+                .product(product)
+                .sku(cwReq.sku().trim())
+                .name(cwReq.name().trim())
+                .basePrice(cwReq.basePrice())
+                .active(true)
+                .build();
+        product.getColorways().add(colorway);
+
+        for (CreateVariantInput v : cwReq.variants()) {
+            SizeVariant sv = SizeVariant.builder()
+                    .colorway(colorway)
+                    .sizeLabel(v.sizeLabel().trim())
+                    .stockOnHand(v.stockOnHand())
+                    .committedQty(0)
+                    .priceOverride(v.priceOverride())
+                    .active(true)
+                    .build();
+            colorway.getSizeVariants().add(sv);
+        }
+
+        List<CreateImageInput> imageInputs = cwReq.images() != null ? cwReq.images() : List.of();
+        for (CreateImageInput img : imageInputs) {
+            ProductImage pi = ProductImage.builder()
+                    .colorway(colorway)
+                    .imageUrl(img.imageUrl().trim())
+                    .sortOrder(img.sortOrder())
+                    .build();
+            colorway.getImages().add(pi);
         }
 
         Product saved = productRepository.save(product);
-        log.info("Admin created product [id={}, sku={}, status=PENDING, variantCount={}]",
-            saved.getId(), saved.getSku(), saved.getSizeVariants().size());
+        log.info("Admin created product [id={}, firstSku={}, status=PENDING, variantCount={}]",
+                saved.getId(), colorway.getSku(), colorway.getSizeVariants().size());
         return toAdminResponse(saved);
     }
 
@@ -101,12 +121,28 @@ public class AdminCatalogService {
     public AdminProductResponse updateProduct(UUID id, UpdateProductRequest request) {
         Product product = loadProduct(id);
 
-        if (request.brand() != null) product.setBrand(loadBrandByName(request.brand()));
-        if (request.model() != null) product.setModel(request.model().trim());
-        if (request.colorway() != null) product.setColorway(request.colorway().trim());
-        if (request.description() != null) product.setDescription(request.description());
-        if (request.condition() != null) product.setCondition(request.condition());
-        if (request.basePrice() != null) product.setBasePrice(request.basePrice());
+        if (request.brand() != null) {
+            product.setBrand(loadBrandByName(request.brand()));
+        }
+        if (request.model() != null) {
+            product.setModel(request.model().trim());
+        }
+        if (request.description() != null) {
+            product.setDescription(request.description());
+        }
+        if (request.condition() != null) {
+            product.setCondition(request.condition());
+        }
+
+        if (request.colorway() != null || request.basePrice() != null) {
+            Colorway first = firstColorway(product);
+            if (request.colorway() != null) {
+                first.setName(request.colorway().trim());
+            }
+            if (request.basePrice() != null) {
+                first.setBasePrice(request.basePrice());
+            }
+        }
 
         Product saved = productRepository.save(product);
         log.info("Admin updated product [id={}]", saved.getId());
@@ -130,12 +166,12 @@ public class AdminCatalogService {
         productRepository.save(product);
 
         AuthenticityReview review = AuthenticityReview.builder()
-            .product(product)
-            .reviewer(reviewer)
-            .decision(VerificationStatus.AUTHENTIC_VERIFIED)
-            .notes(request.notes())
-            .reviewedAt(LocalDateTime.now())
-            .build();
+                .product(product)
+                .reviewer(reviewer)
+                .decision(VerificationStatus.AUTHENTIC_VERIFIED)
+                .notes(request.notes())
+                .reviewedAt(LocalDateTime.now())
+                .build();
         authenticityReviewRepository.save(review);
 
         log.info("Admin verified product [id={}, reviewer={}]", productId, adminEmail);
@@ -150,55 +186,56 @@ public class AdminCatalogService {
         productRepository.save(product);
 
         AuthenticityReview review = AuthenticityReview.builder()
-            .product(product)
-            .reviewer(reviewer)
-            .decision(VerificationStatus.REJECTED)
-            .notes(request.notes())
-            .reviewedAt(LocalDateTime.now())
-            .build();
+                .product(product)
+                .reviewer(reviewer)
+                .decision(VerificationStatus.REJECTED)
+                .notes(request.notes())
+                .reviewedAt(LocalDateTime.now())
+                .build();
         authenticityReviewRepository.save(review);
 
         log.info("Admin rejected product [id={}, reviewer={}]", productId, adminEmail);
         return toAdminResponse(product);
     }
 
-    // ---------- Size variants ----------
+    // ---------- Size variants (first colorway only in F10a) ----------
 
     public AdminProductResponse upsertSizeVariant(UUID productId, UpsertSizeVariantRequest request) {
         Product product = loadProduct(productId);
+        Colorway colorway = firstColorway(product);
 
-        // Find existing active variant with same size label, or create new
-        SizeVariant variant = product.getSizeVariants().stream()
-            .filter(sv -> sv.isActive() && sv.getSizeLabel().equalsIgnoreCase(request.sizeLabel().trim()))
-            .findFirst()
-            .orElseGet(() -> {
-                SizeVariant sv = SizeVariant.builder()
-                    .product(product)
-                    .sizeLabel(request.sizeLabel().trim())
-                    .stockOnHand(0)
-                    .committedQty(0)
-                    .active(true)
-                    .build();
-                product.getSizeVariants().add(sv);
-                return sv;
-            });
+        SizeVariant variant = colorway.getSizeVariants().stream()
+                .filter(sv -> sv.isActive() && sv.getSizeLabel().equalsIgnoreCase(request.sizeLabel().trim()))
+                .findFirst()
+                .orElseGet(() -> {
+                    SizeVariant sv = SizeVariant.builder()
+                            .colorway(colorway)
+                            .sizeLabel(request.sizeLabel().trim())
+                            .stockOnHand(0)
+                            .committedQty(0)
+                            .active(true)
+                            .build();
+                    colorway.getSizeVariants().add(sv);
+                    return sv;
+                });
 
         variant.setStockOnHand(request.stockOnHand());
         variant.setPriceOverride(request.priceOverride());
 
         productRepository.save(product);  // cascade saves the variant
         log.info("Admin upserted size variant [productId={}, size={}, stock={}]",
-            productId, request.sizeLabel(), request.stockOnHand());
+                productId, request.sizeLabel(), request.stockOnHand());
         return toAdminResponse(product);
     }
 
     public AdminProductResponse deactivateSizeVariant(UUID productId, UUID variantId) {
         Product product = loadProduct(productId);
+        Colorway colorway = firstColorway(product);
 
-        SizeVariant variant = product.getSizeVariants().stream()
-            .filter(sv -> sv.getId().equals(variantId))
-            .findFirst()
-            .orElseThrow(() -> new ResourceNotFoundException("Size variant not found: " + variantId));
+        SizeVariant variant = colorway.getSizeVariants().stream()
+                .filter(sv -> sv.getId().equals(variantId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Size variant not found: " + variantId));
 
         variant.setActive(false);
         productRepository.save(product);
@@ -206,19 +243,20 @@ public class AdminCatalogService {
         return toAdminResponse(product);
     }
 
-    // ---------- Images ----------
+    // ---------- Images (first colorway only in F10a) ----------
 
     public AdminProductResponse addImage(UUID productId, CreateImageRequest request) {
         Product product = loadProduct(productId);
+        Colorway colorway = firstColorway(product);
 
-        int order = request.sortOrder() != null ? request.sortOrder() : product.getImages().size();
+        int order = request.sortOrder() != null ? request.sortOrder() : colorway.getImages().size();
 
         ProductImage image = ProductImage.builder()
-            .product(product)
-            .imageUrl(request.imageUrl().trim())
-            .sortOrder(order)
-            .build();
-        product.getImages().add(image);
+                .colorway(colorway)
+                .imageUrl(request.imageUrl().trim())
+                .sortOrder(order)
+                .build();
+        colorway.getImages().add(image);
 
         productRepository.save(product);
         log.info("Admin added image [productId={}, sortOrder={}]", productId, order);
@@ -227,8 +265,9 @@ public class AdminCatalogService {
 
     public AdminProductResponse removeImage(UUID productId, UUID imageId) {
         Product product = loadProduct(productId);
+        Colorway colorway = firstColorway(product);
 
-        boolean removed = product.getImages().removeIf(img -> img.getId().equals(imageId));
+        boolean removed = colorway.getImages().removeIf(img -> img.getId().equals(imageId));
         if (!removed) {
             throw new ResourceNotFoundException("Image not found: " + imageId);
         }
@@ -241,60 +280,91 @@ public class AdminCatalogService {
     // ---------- Helpers ----------
 
     private Product loadProduct(UUID id) {
-        return productRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
+        return productRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
+    }
+
+    private Colorway firstColorway(Product product) {
+        return colorwayRepository.findByProduct_IdOrderByCreatedAtAsc(product.getId())
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Product has no colorway: " + product.getId()));
     }
 
     private User loadReviewer(String email) {
         return userRepository.findByEmail(email)
-            .orElseThrow(() -> new IllegalStateException("Authenticated reviewer not found: " + email));
+                .orElseThrow(() -> new IllegalStateException("Authenticated reviewer not found: " + email));
     }
 
     private Brand loadBrandByName(String brandName) {
         String trimmed = brandName == null ? "" : brandName.trim();
         return brandRepository.findByNameIgnoreCase(trimmed)
-            .orElseThrow(() -> new BusinessException("BRAND_NOT_FOUND", "Brand not found: " + trimmed));
+                .orElseThrow(() -> new BusinessException("BRAND_NOT_FOUND", "Brand not found: " + trimmed));
     }
 
     private AdminProductResponse toAdminResponse(Product p) {
-        List<AdminProductResponse.AdminSizeVariantResponse> variants = p.getSizeVariants().stream()
-            .sorted(Comparator.comparing(SizeVariant::getSizeLabel))
-            .map(sv -> new AdminProductResponse.AdminSizeVariantResponse(
-                sv.getId(),
-                sv.getSizeLabel(),
-                sv.getStockOnHand(),
-                sv.getCommittedQty(),
-                sv.availableStock(),
-                sv.getPriceOverride(),
-                sv.effectivePrice(),
-                sv.isActive()
-            ))
-            .toList();
+        List<AdminProductResponse.AdminColorwayDetail> colorwayDetails = p.getColorways().stream()
+                .sorted(Comparator.comparing(Colorway::getCreatedAt))
+                .map(this::toAdminColorwayDetail)
+                .toList();
 
-        List<AdminProductResponse.AdminImageResponse> images = p.getImages().stream()
-            .sorted(Comparator.comparingInt(ProductImage::getSortOrder))
-            .map(img -> new AdminProductResponse.AdminImageResponse(
-                img.getId(),
-                img.getImageUrl(),
-                img.getSortOrder()
-            ))
-            .toList();
+        if (colorwayDetails.isEmpty()) {
+            throw new IllegalStateException("Product has no colorways: " + p.getId());
+        }
+
+        AdminProductResponse.AdminColorwayDetail first = colorwayDetails.get(0);
 
         return new AdminProductResponse(
-            p.getId(),
-            p.getSku(),
-            p.getBrand().getName(),
-            p.getModel(),
-            p.getColorway(),
-            p.getDescription(),
-            p.getCondition(),
-            p.getBasePrice(),
-            p.getVerificationStatus(),
-            p.isActive(),
-            p.getCreatedAt(),
-            p.getUpdatedAt(),
-            variants,
-            images
+                p.getId(),
+                p.getBrand().getName(),
+                p.getModel(),
+                p.getDescription(),
+                p.getCondition(),
+                p.getVerificationStatus(),
+                p.isActive(),
+                p.getCreatedAt(),
+                p.getUpdatedAt(),
+                colorwayDetails,
+                first.sku(),
+                first.name(),
+                first.basePrice(),
+                first.sizeVariants(),
+                first.images()
+        );
+    }
+
+    private AdminProductResponse.AdminColorwayDetail toAdminColorwayDetail(Colorway cw) {
+        List<AdminProductResponse.AdminSizeVariantResponse> variants = cw.getSizeVariants().stream()
+                .sorted(Comparator.comparing(SizeVariant::getSizeLabel))
+                .map(sv -> new AdminProductResponse.AdminSizeVariantResponse(
+                        sv.getId(),
+                        sv.getSizeLabel(),
+                        sv.getStockOnHand(),
+                        sv.getCommittedQty(),
+                        sv.availableStock(),
+                        sv.getPriceOverride(),
+                        sv.effectivePrice(),
+                        sv.isActive()
+                ))
+                .toList();
+
+        List<AdminProductResponse.AdminImageResponse> images = cw.getImages().stream()
+                .sorted(Comparator.comparingInt(ProductImage::getSortOrder))
+                .map(img -> new AdminProductResponse.AdminImageResponse(
+                        img.getId(),
+                        img.getImageUrl(),
+                        img.getSortOrder()
+                ))
+                .toList();
+
+        return new AdminProductResponse.AdminColorwayDetail(
+                cw.getId(),
+                cw.getSku(),
+                cw.getName(),
+                cw.getBasePrice(),
+                cw.isActive(),
+                variants,
+                images
         );
     }
 }

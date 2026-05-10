@@ -132,7 +132,7 @@ public class CheckoutService {
                             "Size variant disappeared during checkout: " + variantId));
 
             // IC-03 re-check at checkout — catalog state may have changed since add-to-cart.
-            if (!variant.isActive() || !variant.getProduct().isPurchasable()) {
+            if (!variant.isActive() || !variant.getColorway().getProduct().isPurchasable()) {
                 problems.add(new InsufficientStockException.StockProblem(
                         variantId, requested, 0));
                 continue;

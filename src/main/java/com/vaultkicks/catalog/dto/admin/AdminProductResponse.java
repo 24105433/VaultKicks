@@ -9,36 +9,50 @@ import java.util.List;
 import java.util.UUID;
 
 public record AdminProductResponse(
-    UUID id,
-    String sku,
-    String brand,
-    String model,
-    String colorway,
-    String description,
-    ProductCondition condition,
-    BigDecimal basePrice,
-    VerificationStatus verificationStatus,
-    boolean active,
-    LocalDateTime createdAt,
-    LocalDateTime updatedAt,
-    List<AdminSizeVariantResponse> sizeVariants,
-    List<AdminImageResponse> images
+        UUID id,
+        String brand,
+        String model,
+        String description,
+        ProductCondition condition,
+        VerificationStatus verificationStatus,
+        boolean active,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt,
+        List<AdminColorwayDetail> colorways,
+        String sku,
+        String colorway,
+        BigDecimal basePrice,
+        List<AdminSizeVariantResponse> sizeVariants,
+        List<AdminImageResponse> images
 ) {
 
+    public record AdminColorwayDetail(
+            UUID id,
+            String sku,
+            String name,
+            BigDecimal basePrice,
+            boolean active,
+            List<AdminSizeVariantResponse> sizeVariants,
+            List<AdminImageResponse> images
+    ) {
+    }
+
     public record AdminSizeVariantResponse(
-        UUID id,
-        String sizeLabel,
-        int stockOnHand,
-        int committedQty,
-        int availableStock,
-        BigDecimal priceOverride,
-        BigDecimal effectivePrice,
-        boolean active
-    ) {}
+            UUID id,
+            String sizeLabel,
+            int stockOnHand,
+            int committedQty,
+            int availableStock,
+            BigDecimal priceOverride,
+            BigDecimal effectivePrice,
+            boolean active
+    ) {
+    }
 
     public record AdminImageResponse(
-        UUID id,
-        String imageUrl,
-        int sortOrder
-    ) {}
+            UUID id,
+            String imageUrl,
+            int sortOrder
+    ) {
+    }
 }

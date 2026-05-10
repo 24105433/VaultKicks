@@ -25,7 +25,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
      * Customer order history — paginated, newest first.
      * Uses the (user_id, created_at DESC) index from V6.
      */
-    @EntityGraph(attributePaths = {"items", "items.sizeVariant", "items.sizeVariant.product", "payments"})
+    @EntityGraph(attributePaths = {
+            "items",
+            "items.sizeVariant",
+            "items.sizeVariant.colorway",
+            "items.sizeVariant.colorway.product",
+            "items.sizeVariant.colorway.product.brand",
+            "payments"
+    })
     @Query("SELECT o FROM Order o WHERE o.user.id = :userId ORDER BY o.createdAt DESC")
     Page<Order> findByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId, Pageable pageable);
 
@@ -36,8 +43,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
     @EntityGraph(attributePaths = {
         "items",
         "items.sizeVariant",
-        "items.sizeVariant.product",
-        "items.sizeVariant.product.images",
+        "items.sizeVariant.colorway",
+        "items.sizeVariant.colorway.product",
+        "items.sizeVariant.colorway.product.brand",
         "payments",
         "reservations"
     })

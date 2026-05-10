@@ -7,13 +7,10 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface SizeVariantRepository extends JpaRepository<SizeVariant, UUID> {
-
-    List<SizeVariant> findByProductIdAndActiveTrue(UUID productId);
 
     /**
      * Pessimistic write lock used by CheckoutService during reservation creation.

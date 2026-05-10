@@ -53,7 +53,7 @@ public class CartService {
         SizeVariant variant = sizeVariantRepository.findById(request.sizeVariantId())
             .orElseThrow(() -> new ResourceNotFoundException("Size variant not found: " + request.sizeVariantId()));
 
-        if (!variant.isActive() || !variant.getProduct().isPurchasable()) {
+        if (!variant.isActive() || !variant.getColorway().getProduct().isPurchasable()) {
             throw new IllegalArgumentException("This product is not available for purchase");
         }
 
@@ -185,23 +185,24 @@ public class CartService {
 
     private CartResponse.CartItemResponse toItemResponse(CartItem item) {
         SizeVariant variant = item.getSizeVariant();
-        Product product = variant.getProduct();
+        var colorway = variant.getColorway();
+        Product product = colorway.getProduct();
         BigDecimal unitPrice = variant.effectivePrice();
         BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
-        String primaryImage = product.getImages().stream()
-            .min(Comparator.comparingInt(ProductImage::getSortOrder))
-            .map(ProductImage::getImageUrl)
-            .orElse(null);
+        String primaryImage = colorway.getImages().stream()
+                .min(Comparator.comparingInt(ProductImage::getSortOrder))
+                .map(ProductImage::getImageUrl)
+                .orElse(null);
 
         return new CartResponse.CartItemResponse(
             item.getId(),
             variant.getId(),
             product.getId(),
-            product.getSku(),
+            colorway.getSku(),
             product.getBrand().getName(),
             product.getModel(),
-            product.getColorway(),
+            colorway.getName(),
             product.getCondition(),
             variant.getSizeLabel(),
             primaryImage,

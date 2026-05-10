@@ -16,8 +16,19 @@ public record ProductDetailResponse(
         ProductCondition condition,
         BigDecimal basePrice,
         List<String> imageUrls,
-        List<SizeVariantResponse> sizeVariants
+        List<SizeVariantResponse> sizeVariants,
+        List<ColorwayDetail> colorways
 ) {
+
+    public record ColorwayDetail(
+            UUID id,
+            String sku,
+            String name,
+            BigDecimal basePrice,
+            List<String> imageUrls,
+            List<SizeVariantResponse> sizeVariants
+    ) {
+    }
 
     public record SizeVariantResponse(
             UUID id,

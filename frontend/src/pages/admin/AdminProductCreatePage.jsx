@@ -41,8 +41,8 @@ export default function AdminProductCreatePage() {
     if (!form.brand.trim()) errors.brand = 'Brand is required';
     if (!form.model.trim()) errors.model = 'Model is required';
     if (!form.condition) errors.condition = 'Condition is required';
-    if (!form.basePrice || parseFloat(form.basePrice) < 0) {
-      errors.basePrice = 'Valid base price is required';
+    if (!form.basePrice || parseFloat(form.basePrice) < 0.01) {
+      errors.basePrice = 'Base price must be at least ₱0.01';
     }
     if (!form.variants || form.variants.length === 0) {
       errors.variants = 'At least one size variant is required';
@@ -66,17 +66,20 @@ export default function AdminProductCreatePage() {
     setSubmitting(true);
     try {
       const created = await createAdminProduct({
-        sku: form.sku.trim(),
         brand: form.brand.trim(),
         model: form.model.trim(),
-        colorway: form.colorway.trim() || null,
         description: form.description.trim() || null,
         condition: form.condition,
-        basePrice: parseFloat(form.basePrice),
-        variants: form.variants.map((v) => ({
-          sizeLabel: v.sizeLabel,
-          stockOnHand: parseInt(v.stockOnHand, 10),
-        })),
+        firstColorway: {
+          sku: form.sku.trim(),
+          name: (form.colorway.trim() || 'Default'),
+          basePrice: parseFloat(form.basePrice),
+          variants: form.variants.map((v) => ({
+            sizeLabel: v.sizeLabel,
+            stockOnHand: parseInt(v.stockOnHand, 10),
+          })),
+          images: [],
+        },
       });
       navigate(`/admin/products/${created.id}/edit`);
     } catch (e) {
@@ -104,7 +107,8 @@ export default function AdminProductCreatePage() {
       </Link>
       <h1 className="text-3xl font-bold mb-2">New product</h1>
       <p className="text-sm text-ink-soft mb-8">
-        Add at least one size variant here. Upload images on the next page.
+        Set brand, model, and condition for the product, then the first colorway (SKU, name, price, sizes).
+        Upload images on the edit page after create.
       </p>
 
       {error && (
@@ -114,20 +118,6 @@ export default function AdminProductCreatePage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5 bg-white border border-cream-border rounded-lg p-6">
-        <div>
-          <label className="block text-sm font-medium text-ink mb-1">SKU *</label>
-          <input
-            type="text"
-            value={form.sku}
-            onChange={handleChange('sku')}
-            disabled={submitting}
-            maxLength={50}
-            placeholder="e.g. NK-AJ1-RB"
-            className="input-field"
-          />
-          {fieldErrors.sku && <p className="text-xs text-danger mt-1">{fieldErrors.sku}</p>}
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-ink mb-1">Brand *</label>
@@ -157,7 +147,52 @@ export default function AdminProductCreatePage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-ink mb-1">Colorway</label>
+          <label className="block text-sm font-medium text-ink mb-1">Description</label>
+          <textarea
+            value={form.description}
+            onChange={handleChange('description')}
+            disabled={submitting}
+            maxLength={5000}
+            rows={4}
+            placeholder="Optional. Up to 5000 characters."
+            className="input-field resize-none"
+          />
+          {fieldErrors.description && <p className="text-xs text-danger mt-1">{fieldErrors.description}</p>}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
+          <select
+            value={form.condition}
+            onChange={handleChange('condition')}
+            disabled={submitting}
+            className="input-field max-w-xs"
+          >
+            {CONDITIONS.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+          {fieldErrors.condition && <p className="text-xs text-danger mt-1">{fieldErrors.condition}</p>}
+        </div>
+
+        <p className="text-sm font-medium text-ink pt-4 border-t border-cream-border">First colorway</p>
+
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">SKU *</label>
+          <input
+            type="text"
+            value={form.sku}
+            onChange={handleChange('sku')}
+            disabled={submitting}
+            maxLength={50}
+            placeholder="e.g. NK-AJ1-RB"
+            className="input-field"
+          />
+          {fieldErrors.sku && <p className="text-xs text-danger mt-1">{fieldErrors.sku}</p>}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">Colorway name *</label>
           <input
             type="text"
             value={form.colorway}
@@ -170,35 +205,19 @@ export default function AdminProductCreatePage() {
           {fieldErrors.colorway && <p className="text-xs text-danger mt-1">{fieldErrors.colorway}</p>}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
-            <select
-              value={form.condition}
-              onChange={handleChange('condition')}
-              disabled={submitting}
-              className="input-field"
-            >
-              {CONDITIONS.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
-            {fieldErrors.condition && <p className="text-xs text-danger mt-1">{fieldErrors.condition}</p>}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1">Base price (₱) *</label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.basePrice}
-              onChange={handleChange('basePrice')}
-              disabled={submitting}
-              placeholder="8500"
-              className="input-field"
-            />
-            {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
-          </div>
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">Base price (₱) *</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={form.basePrice}
+            onChange={handleChange('basePrice')}
+            disabled={submitting}
+            placeholder="8500"
+            className="input-field max-w-xs"
+          />
+          {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
         </div>
 
         <div>
@@ -210,20 +229,6 @@ export default function AdminProductCreatePage() {
             }}
           />
           {fieldErrors.variants && <p className="text-xs text-danger mt-1">{fieldErrors.variants}</p>}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-ink mb-1">Description</label>
-          <textarea
-            value={form.description}
-            onChange={handleChange('description')}
-            disabled={submitting}
-            maxLength={5000}
-            rows={4}
-            placeholder="Optional. Up to 5000 characters."
-            className="input-field resize-none"
-          />
-          {fieldErrors.description && <p className="text-xs text-danger mt-1">{fieldErrors.description}</p>}
         </div>
 
         <div className="flex gap-3 pt-2">

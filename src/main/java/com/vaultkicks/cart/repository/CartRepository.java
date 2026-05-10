@@ -9,6 +9,12 @@ import java.util.UUID;
 
 public interface CartRepository extends JpaRepository<Cart, UUID> {
 
-    @EntityGraph(attributePaths = {"items", "items.sizeVariant", "items.sizeVariant.product"})
+    @EntityGraph(attributePaths = {
+            "items",
+            "items.sizeVariant",
+            "items.sizeVariant.colorway",
+            "items.sizeVariant.colorway.product",
+            "items.sizeVariant.colorway.product.brand"
+    })
     Optional<Cart> findByUserId(UUID userId);
 }

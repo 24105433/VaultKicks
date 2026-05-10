@@ -2,16 +2,22 @@ package com.vaultkicks.catalog.service;
 
 import com.vaultkicks.catalog.dto.ProductDetailResponse;
 import com.vaultkicks.catalog.dto.ProductSummaryResponse;
+import com.vaultkicks.catalog.entity.Colorway;
 import com.vaultkicks.catalog.entity.Product;
+import com.vaultkicks.catalog.entity.ProductImage;
 import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.VerificationStatus;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +56,23 @@ public class CatalogService {
     public Page<ProductSummaryResponse> listProducts(
             Pageable pageable, String q, String brand, BigDecimal minPrice, BigDecimal maxPrice) {
         Specification<Product> spec = buildSpecification(q, brand, minPrice, maxPrice);
-        return productRepository.findAll(spec, pageable).map(this::toSummary);
+        Pageable effectivePageable = remapCatalogSort(pageable);
+        return productRepository.findAll(spec, effectivePageable).map(this::toSummary);
+    }
+
+    private Pageable remapCatalogSort(Pageable pageable) {
+        if (!pageable.getSort().isSorted()) {
+            return pageable;
+        }
+        List<Sort.Order> orders = new ArrayList<>();
+        for (Sort.Order o : pageable.getSort()) {
+            if ("basePrice".equals(o.getProperty())) {
+                orders.add(new Sort.Order(o.getDirection(), "sortBasePrice"));
+            } else {
+                orders.add(o);
+            }
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 
     private Specification<Product> buildSpecification(
@@ -62,27 +84,46 @@ public class CatalogService {
 
             if (q != null && !q.isBlank()) {
                 String pattern = "%" + q.toLowerCase().trim() + "%";
+
+                Subquery<UUID> cwSub = query.subquery(UUID.class);
+                Root<Colorway> cwRoot = cwSub.from(Colorway.class);
+                cwSub.select(cwRoot.get("product").get("id"))
+                        .where(cb.and(
+                                cb.isTrue(cwRoot.get("active")),
+                                cb.or(
+                                        cb.like(cb.lower(cwRoot.get("name")), pattern),
+                                        cb.like(cb.lower(cwRoot.get("sku")), pattern))));
+
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("brand").get("name")), pattern),
                         cb.like(cb.lower(root.get("model")), pattern),
-                        cb.like(cb.lower(root.get("colorway")), pattern),
-                        cb.like(cb.lower(root.get("sku")), pattern)
-                ));
+                        root.get("id").in(cwSub)));
             }
 
             if (brand != null && !brand.isBlank()) {
                 predicates.add(cb.equal(
                         cb.lower(root.get("brand").get("name")),
-                        brand.toLowerCase().trim()
-                ));
+                        brand.toLowerCase().trim()));
             }
 
             if (minPrice != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("basePrice"), minPrice));
+                Subquery<UUID> sq = query.subquery(UUID.class);
+                Root<Colorway> cwRoot = sq.from(Colorway.class);
+                sq.select(cwRoot.get("product").get("id"))
+                        .where(cb.and(
+                                cb.isTrue(cwRoot.get("active")),
+                                cb.greaterThanOrEqualTo(cwRoot.get("basePrice"), minPrice)));
+                predicates.add(root.get("id").in(sq));
             }
 
             if (maxPrice != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("basePrice"), maxPrice));
+                Subquery<UUID> sq = query.subquery(UUID.class);
+                Root<Colorway> cwRoot = sq.from(Colorway.class);
+                sq.select(cwRoot.get("product").get("id"))
+                        .where(cb.and(
+                                cb.isTrue(cwRoot.get("active")),
+                                cb.lessThanOrEqualTo(cwRoot.get("basePrice"), maxPrice)));
+                predicates.add(root.get("id").in(sq));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
@@ -93,7 +134,7 @@ public class CatalogService {
      * Public product detail — IC-03 enforced (404 for unverified products).
      */
     public ProductDetailResponse getPublicById(UUID id) {
-        Product product = productRepository.findById(id)
+        Product product = productRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
         if (!product.isPurchasable()) {
             throw new ResourceNotFoundException("Product not found: " + id);  // hide existence from public
@@ -102,35 +143,51 @@ public class CatalogService {
     }
 
     private ProductSummaryResponse toSummary(Product p) {
-        String primaryImage = p.getImages().stream()
-                .min(Comparator.comparingInt(img -> img.getSortOrder()))
-                .map(img -> img.getImageUrl())
+        Colorway firstColorway = p.getColorways().stream()
+                .filter(Colorway::isActive)
+                .min(Comparator.comparing(Colorway::getCreatedAt))
+                .orElseThrow(() -> new IllegalStateException("Product has no active colorways: " + p.getId()));
+
+        String primaryImage = firstColorway.getImages().stream()
+                .min(Comparator.comparingInt(ProductImage::getSortOrder))
+                .map(ProductImage::getImageUrl)
                 .orElse(null);
 
-        boolean inStock = p.getSizeVariants().stream()
+        boolean inStock = p.getColorways().stream()
+                .filter(Colorway::isActive)
+                .flatMap(c -> c.getSizeVariants().stream())
                 .filter(SizeVariant::isActive)
                 .anyMatch(sv -> sv.availableStock() > 0);
 
         return new ProductSummaryResponse(
                 p.getId(),
-                p.getSku(),
+                firstColorway.getSku(),
                 p.getBrand().getName(),
                 p.getModel(),
-                p.getColorway(),
+                firstColorway.getName(),
                 p.getCondition(),
-                p.getBasePrice(),
+                firstColorway.getBasePrice(),
                 primaryImage,
                 inStock
         );
     }
 
     private ProductDetailResponse toDetail(Product p) {
-        List<String> imageUrls = p.getImages().stream()
-                .sorted(Comparator.comparingInt(img -> img.getSortOrder()))
-                .map(img -> img.getImageUrl())
+        List<Colorway> activeColorways = p.getColorways().stream()
+                .filter(Colorway::isActive)
+                .sorted(Comparator.comparing(Colorway::getCreatedAt))
                 .toList();
 
-        List<ProductDetailResponse.SizeVariantResponse> variants = p.getSizeVariants().stream()
+        Colorway first = activeColorways.stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Product has no active colorways: " + p.getId()));
+
+        List<String> flatImageUrls = first.getImages().stream()
+                .sorted(Comparator.comparingInt(ProductImage::getSortOrder))
+                .map(ProductImage::getImageUrl)
+                .toList();
+
+        List<ProductDetailResponse.SizeVariantResponse> flatVariants = first.getSizeVariants().stream()
                 .filter(SizeVariant::isActive)
                 .sorted(Comparator.comparing(SizeVariant::getSizeLabel))
                 .map(sv -> new ProductDetailResponse.SizeVariantResponse(
@@ -141,15 +198,45 @@ public class CatalogService {
                 ))
                 .toList();
 
+        List<ProductDetailResponse.ColorwayDetail> colorwayDetails = activeColorways.stream()
+                .map(this::toColorwayDetail)
+                .toList();
+
         return new ProductDetailResponse(
                 p.getId(),
-                p.getSku(),
+                first.getSku(),
                 p.getBrand().getName(),
                 p.getModel(),
-                p.getColorway(),
+                first.getName(),
                 p.getDescription(),
                 p.getCondition(),
-                p.getBasePrice(),
+                first.getBasePrice(),
+                flatImageUrls,
+                flatVariants,
+                colorwayDetails
+        );
+    }
+
+    private ProductDetailResponse.ColorwayDetail toColorwayDetail(Colorway cw) {
+        List<String> imageUrls = cw.getImages().stream()
+                .sorted(Comparator.comparingInt(ProductImage::getSortOrder))
+                .map(ProductImage::getImageUrl)
+                .toList();
+        List<ProductDetailResponse.SizeVariantResponse> variants = cw.getSizeVariants().stream()
+                .filter(SizeVariant::isActive)
+                .sorted(Comparator.comparing(SizeVariant::getSizeLabel))
+                .map(sv -> new ProductDetailResponse.SizeVariantResponse(
+                        sv.getId(),
+                        sv.getSizeLabel(),
+                        sv.availableStock(),
+                        sv.effectivePrice()
+                ))
+                .toList();
+        return new ProductDetailResponse.ColorwayDetail(
+                cw.getId(),
+                cw.getSku(),
+                cw.getName(),
+                cw.getBasePrice(),
                 imageUrls,
                 variants
         );

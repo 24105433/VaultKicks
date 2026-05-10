@@ -5,6 +5,7 @@ import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.catalog.dto.CreateVariantInput;
 import com.vaultkicks.catalog.dto.admin.*;
+import com.vaultkicks.catalog.repository.ColorwayRepository;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.ProductCondition;
 import com.vaultkicks.common.enums.UserRole;
@@ -59,6 +60,9 @@ class AdminCatalogControllerIntegrationTest {
     @Autowired
     private ProductRepository productRepository;
 
+    @Autowired
+    private ColorwayRepository colorwayRepository;
+
     private Cookie loginAsAdmin() throws Exception {
         // Register admin user directly in DB
         User admin = User.builder()
@@ -88,10 +92,32 @@ class AdminCatalogControllerIntegrationTest {
         return result.getResponse().getCookie("JSESSIONID");
     }
 
+    private static CreateProductRequest buildCreateRequest(
+            String sku,
+            String brand,
+            String model,
+            String colorwayName,
+            String description,
+            ProductCondition condition,
+            BigDecimal basePrice,
+            List<CreateVariantInput> variants) {
+        return new CreateProductRequest(
+                brand,
+                model,
+                description,
+                condition,
+                new CreateColorwayInput(
+                        sku,
+                        colorwayName != null ? colorwayName : "Default",
+                        basePrice,
+                        variants,
+                        null));
+    }
+
     @Test
     @DisplayName("TC-ADM-CAT-1: unauthenticated POST /api/admin/products returns 401")
     void unauthenticatedReturns401() throws Exception {
-        CreateProductRequest req = new CreateProductRequest(
+        CreateProductRequest req = buildCreateRequest(
             "TEST-001", "Nike", "TestModel", "Black", "desc",
             ProductCondition.NEW, new BigDecimal("100.00"),
             List.of(new CreateVariantInput("US 9", 10, null)));
@@ -108,7 +134,7 @@ class AdminCatalogControllerIntegrationTest {
     void adminCreatesProductWithPendingStatus() throws Exception {
         Cookie session = loginAsAdmin();
 
-        CreateProductRequest req = new CreateProductRequest(
+        CreateProductRequest req = buildCreateRequest(
             "TEST-NEW-001", "Nike", "TestModel", "Black", "Test description",
             ProductCondition.NEW, new BigDecimal("9999.99"),
             List.of(new CreateVariantInput("US 9", 10, null)));
@@ -124,15 +150,16 @@ class AdminCatalogControllerIntegrationTest {
             .andExpect(jsonPath("$.active").value(true))
             .andExpect(jsonPath("$.sizeVariants.length()").value(1))
             .andExpect(jsonPath("$.sizeVariants[0].sizeLabel").value("US 9"))
-            .andExpect(jsonPath("$.sizeVariants[0].stockOnHand").value(10));
+            .andExpect(jsonPath("$.sizeVariants[0].stockOnHand").value(10))
+            .andExpect(jsonPath("$.colorways.length()").value(1));
     }
 
     @Test
-    @DisplayName("createProduct with multiple variants creates product and all variants in one transaction")
+    @DisplayName("createProduct with first colorway creates product+colorway+variants atomically")
     void createProduct_withMultipleVariants_createsAll() throws Exception {
         Cookie session = loginAsAdmin();
 
-        CreateProductRequest req = new CreateProductRequest(
+        CreateProductRequest req = buildCreateRequest(
             "TEST-MULTI-VARS-001",
             "Nike",
             "Multi Model",
@@ -157,19 +184,21 @@ class AdminCatalogControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("createProduct with empty variants array returns 400")
+    @DisplayName("createProduct with empty firstColorway.variants array returns 400")
     void createProduct_emptyVariants_returns400() throws Exception {
         Cookie session = loginAsAdmin();
 
         CreateProductRequest req = new CreateProductRequest(
-            "TEST-EMPTY-VAR-001",
             "Nike",
             "Model",
             null,
-            null,
             ProductCondition.NEW,
-            new BigDecimal("50.00"),
-            List.of());
+            new CreateColorwayInput(
+                "TEST-EMPTY-VAR-001",
+                "Grey",
+                new BigDecimal("50.00"),
+                List.of(),
+                null));
 
         mockMvc.perform(post("/api/admin/products")
                 .cookie(session)
@@ -178,7 +207,7 @@ class AdminCatalogControllerIntegrationTest {
                 .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
-            .andExpect(jsonPath("$.fieldErrors[?(@.field=='variants')]").exists());
+            .andExpect(jsonPath("$.fieldErrors[?(@.field=='firstColorway.variants')]").exists());
     }
 
     @Test
@@ -187,20 +216,22 @@ class AdminCatalogControllerIntegrationTest {
         Cookie session = loginAsAdmin();
 
         String sku = "TEST-DUP-LABEL-001";
-        assertThat(productRepository.findBySku(sku)).isEmpty();
+        assertThat(colorwayRepository.findBySkuIgnoreCase(sku)).isEmpty();
 
         CreateProductRequest req = new CreateProductRequest(
-            sku,
             "Nike",
             "Model",
             null,
-            null,
             ProductCondition.NEW,
-            new BigDecimal("50.00"),
-            List.of(
-                new CreateVariantInput("US 9", 5, null),
-                new CreateVariantInput("US 9", 3, null)
-            ));
+            new CreateColorwayInput(
+                sku,
+                "X",
+                new BigDecimal("50.00"),
+                List.of(
+                    new CreateVariantInput("US 9", 5, null),
+                    new CreateVariantInput("US 9", 3, null)
+                ),
+                null));
 
         mockMvc.perform(post("/api/admin/products")
                 .cookie(session)
@@ -210,7 +241,25 @@ class AdminCatalogControllerIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("DUPLICATE_SIZE_LABEL"));
 
-        assertThat(productRepository.findBySku(sku)).isEmpty();
+        assertThat(colorwayRepository.findBySkuIgnoreCase(sku)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("createProduct with null firstColorway returns 400")
+    void createProduct_nullFirstColorway_returns400() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        String body = """
+                {"brand":"Nike","model":"X","description":null,"condition":"NEW","firstColorway":null}
+                """;
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
     }
 
     @Test
@@ -219,7 +268,7 @@ class AdminCatalogControllerIntegrationTest {
         Cookie session = loginAsAdmin();
 
         // V4 seed has 'NK-AJ1-RB' already
-        CreateProductRequest req = new CreateProductRequest(
+        CreateProductRequest req = buildCreateRequest(
             "NK-AJ1-RB", "Adidas", "AnotherModel", "Red", "dup",
             ProductCondition.NEW, new BigDecimal("100.00"),
             List.of(new CreateVariantInput("US 9", 10, null)));

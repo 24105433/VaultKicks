@@ -26,8 +26,8 @@ import java.util.Objects;
 public class ProductImage extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
-    private Product product;
+    @JoinColumn(name = "colorway_id", nullable = false)
+    private Colorway colorway;
 
     @Column(name = "image_url", nullable = false, length = 500)
     private String imageUrl;
