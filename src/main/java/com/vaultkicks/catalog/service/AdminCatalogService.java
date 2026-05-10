@@ -2,6 +2,7 @@ package com.vaultkicks.catalog.service;
 
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.catalog.dto.CreateVariantInput;
 import com.vaultkicks.catalog.dto.admin.*;
 import com.vaultkicks.catalog.entity.AuthenticityReview;
 import com.vaultkicks.catalog.entity.Brand;
@@ -24,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -46,6 +49,15 @@ public class AdminCatalogService {
             throw new IllegalArgumentException("SKU already exists: " + request.sku());
         }
 
+        Set<String> seenLabels = new HashSet<>();
+        for (CreateVariantInput v : request.variants()) {
+            String normalized = v.sizeLabel().trim().toLowerCase();
+            if (!seenLabels.add(normalized)) {
+                throw new BusinessException("DUPLICATE_SIZE_LABEL",
+                    "Size labels must be unique within a product: " + v.sizeLabel().trim());
+            }
+        }
+
         Product product = Product.builder()
             .sku(request.sku().trim())
             .brand(loadBrandByName(request.brand()))
@@ -58,8 +70,21 @@ public class AdminCatalogService {
             .active(true)
             .build();
 
+        for (CreateVariantInput v : request.variants()) {
+            SizeVariant sv = SizeVariant.builder()
+                .product(product)
+                .sizeLabel(v.sizeLabel().trim())
+                .stockOnHand(v.stockOnHand())
+                .committedQty(0)
+                .priceOverride(v.priceOverride())
+                .active(true)
+                .build();
+            product.getSizeVariants().add(sv);
+        }
+
         Product saved = productRepository.save(product);
-        log.info("Admin created product [id={}, sku={}, status=PENDING]", saved.getId(), saved.getSku());
+        log.info("Admin created product [id={}, sku={}, status=PENDING, variantCount={}]",
+            saved.getId(), saved.getSku(), saved.getSizeVariants().size());
         return toAdminResponse(saved);
     }
 

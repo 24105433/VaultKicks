@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createAdminProduct } from '../../api/admin.js';
 import BrandSelector from '../../components/admin/BrandSelector.jsx';
+import SizeVariantInput from '../../components/admin/SizeVariantInput.jsx';
 
 const CONDITIONS = [
   { value: 'NEW', label: 'New' },
@@ -19,6 +20,7 @@ export default function AdminProductCreatePage() {
     description: '',
     condition: 'NEW',
     basePrice: '',
+    variants: [{ sizeLabel: 'US 9', stockOnHand: 5 }],
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -42,6 +44,20 @@ export default function AdminProductCreatePage() {
     if (!form.basePrice || parseFloat(form.basePrice) < 0) {
       errors.basePrice = 'Valid base price is required';
     }
+    if (!form.variants || form.variants.length === 0) {
+      errors.variants = 'At least one size variant is required';
+    }
+    if (
+      form.variants?.some(
+        (v) =>
+          v.stockOnHand === '' ||
+          v.stockOnHand === null ||
+          v.stockOnHand === undefined ||
+          Number(v.stockOnHand) < 0
+      )
+    ) {
+      errors.variants = 'Each variant must have a stock value of 0 or more';
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -57,6 +73,10 @@ export default function AdminProductCreatePage() {
         description: form.description.trim() || null,
         condition: form.condition,
         basePrice: parseFloat(form.basePrice),
+        variants: form.variants.map((v) => ({
+          sizeLabel: v.sizeLabel,
+          stockOnHand: parseInt(v.stockOnHand, 10),
+        })),
       });
       navigate(`/admin/products/${created.id}/edit`);
     } catch (e) {
@@ -66,6 +86,8 @@ export default function AdminProductCreatePage() {
           map[fe.field] = fe.message;
         }
         setFieldErrors(map);
+      } else if (e.errorCode === 'DUPLICATE_SIZE_LABEL') {
+        setError(e.message || 'Each size can only appear once.');
       } else if (e.message?.toLowerCase().includes('sku already exists')) {
         setFieldErrors({ sku: 'SKU already exists. Choose a different one.' });
       } else {
@@ -82,7 +104,7 @@ export default function AdminProductCreatePage() {
       </Link>
       <h1 className="text-3xl font-bold mb-2">New product</h1>
       <p className="text-sm text-ink-soft mb-8">
-        Create the basic record. Add size variants and images on the next page.
+        Add at least one size variant here. Upload images on the next page.
       </p>
 
       {error && (
@@ -177,6 +199,17 @@ export default function AdminProductCreatePage() {
             />
             {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
           </div>
+        </div>
+
+        <div>
+          <SizeVariantInput
+            value={form.variants}
+            onChange={(newVariants) => {
+              setForm((f) => ({ ...f, variants: newVariants }));
+              setFieldErrors((errs) => ({ ...errs, variants: undefined }));
+            }}
+          />
+          {fieldErrors.variants && <p className="text-xs text-danger mt-1">{fieldErrors.variants}</p>}
         </div>
 
         <div>

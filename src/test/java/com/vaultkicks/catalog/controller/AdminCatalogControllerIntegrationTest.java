@@ -3,7 +3,9 @@ package com.vaultkicks.catalog.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.catalog.dto.CreateVariantInput;
 import com.vaultkicks.catalog.dto.admin.*;
+import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.ProductCondition;
 import com.vaultkicks.common.enums.UserRole;
 import jakarta.servlet.http.Cookie;
@@ -22,8 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -51,6 +55,9 @@ class AdminCatalogControllerIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ProductRepository productRepository;
 
     private Cookie loginAsAdmin() throws Exception {
         // Register admin user directly in DB
@@ -86,7 +93,8 @@ class AdminCatalogControllerIntegrationTest {
     void unauthenticatedReturns401() throws Exception {
         CreateProductRequest req = new CreateProductRequest(
             "TEST-001", "Nike", "TestModel", "Black", "desc",
-            ProductCondition.NEW, new BigDecimal("100.00"));
+            ProductCondition.NEW, new BigDecimal("100.00"),
+            List.of(new CreateVariantInput("US 9", 10, null)));
 
         mockMvc.perform(post("/api/admin/products")
                 .with(csrf())
@@ -102,7 +110,8 @@ class AdminCatalogControllerIntegrationTest {
 
         CreateProductRequest req = new CreateProductRequest(
             "TEST-NEW-001", "Nike", "TestModel", "Black", "Test description",
-            ProductCondition.NEW, new BigDecimal("9999.99"));
+            ProductCondition.NEW, new BigDecimal("9999.99"),
+            List.of(new CreateVariantInput("US 9", 10, null)));
 
         mockMvc.perform(post("/api/admin/products")
                 .cookie(session)
@@ -112,7 +121,96 @@ class AdminCatalogControllerIntegrationTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.sku").value("TEST-NEW-001"))
             .andExpect(jsonPath("$.verificationStatus").value("PENDING"))
-            .andExpect(jsonPath("$.active").value(true));
+            .andExpect(jsonPath("$.active").value(true))
+            .andExpect(jsonPath("$.sizeVariants.length()").value(1))
+            .andExpect(jsonPath("$.sizeVariants[0].sizeLabel").value("US 9"))
+            .andExpect(jsonPath("$.sizeVariants[0].stockOnHand").value(10));
+    }
+
+    @Test
+    @DisplayName("createProduct with multiple variants creates product and all variants in one transaction")
+    void createProduct_withMultipleVariants_createsAll() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        CreateProductRequest req = new CreateProductRequest(
+            "TEST-MULTI-VARS-001",
+            "Nike",
+            "Multi Model",
+            "Black",
+            "desc",
+            ProductCondition.NEW,
+            new BigDecimal("100.00"),
+            List.of(
+                new CreateVariantInput("US 8", 3, null),
+                new CreateVariantInput("US 9", 4, null),
+                new CreateVariantInput("US 10", 5, null)
+            ));
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.sku").value("TEST-MULTI-VARS-001"))
+            .andExpect(jsonPath("$.sizeVariants.length()").value(3));
+    }
+
+    @Test
+    @DisplayName("createProduct with empty variants array returns 400")
+    void createProduct_emptyVariants_returns400() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        CreateProductRequest req = new CreateProductRequest(
+            "TEST-EMPTY-VAR-001",
+            "Nike",
+            "Model",
+            null,
+            null,
+            ProductCondition.NEW,
+            new BigDecimal("50.00"),
+            List.of());
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.fieldErrors[?(@.field=='variants')]").exists());
+    }
+
+    @Test
+    @DisplayName("createProduct with duplicate size labels returns 400 with errorCode DUPLICATE_SIZE_LABEL")
+    void createProduct_duplicateSizeLabels_returns400() throws Exception {
+        Cookie session = loginAsAdmin();
+
+        String sku = "TEST-DUP-LABEL-001";
+        assertThat(productRepository.findBySku(sku)).isEmpty();
+
+        CreateProductRequest req = new CreateProductRequest(
+            sku,
+            "Nike",
+            "Model",
+            null,
+            null,
+            ProductCondition.NEW,
+            new BigDecimal("50.00"),
+            List.of(
+                new CreateVariantInput("US 9", 5, null),
+                new CreateVariantInput("US 9", 3, null)
+            ));
+
+        mockMvc.perform(post("/api/admin/products")
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("DUPLICATE_SIZE_LABEL"));
+
+        assertThat(productRepository.findBySku(sku)).isEmpty();
     }
 
     @Test
@@ -123,7 +221,8 @@ class AdminCatalogControllerIntegrationTest {
         // V4 seed has 'NK-AJ1-RB' already
         CreateProductRequest req = new CreateProductRequest(
             "NK-AJ1-RB", "Adidas", "AnotherModel", "Red", "dup",
-            ProductCondition.NEW, new BigDecimal("100.00"));
+            ProductCondition.NEW, new BigDecimal("100.00"),
+            List.of(new CreateVariantInput("US 9", 10, null)));
 
         mockMvc.perform(post("/api/admin/products")
                 .cookie(session)

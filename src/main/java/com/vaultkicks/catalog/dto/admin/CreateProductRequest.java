@@ -1,9 +1,12 @@
 package com.vaultkicks.catalog.dto.admin;
 
+import com.vaultkicks.catalog.dto.CreateVariantInput;
 import com.vaultkicks.common.enums.ProductCondition;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record CreateProductRequest(
     @NotBlank(message = "SKU is required")
@@ -30,5 +33,10 @@ public record CreateProductRequest(
     @NotNull(message = "Base price is required")
     @DecimalMin(value = "0.0", inclusive = true, message = "Base price must be non-negative")
     @Digits(integer = 8, fraction = 2, message = "Base price must have at most 8 integer digits and 2 decimals")
-    BigDecimal basePrice
+    BigDecimal basePrice,
+
+    @NotEmpty(message = "At least one size variant is required")
+    @Size(max = 17, message = "Cannot have more than 17 size variants")
+    @Valid
+    List<CreateVariantInput> variants
 ) {}
