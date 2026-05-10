@@ -4,6 +4,7 @@ import { getProduct } from '../api/catalog.js';
 import { formatPeso } from '../utils/formatters.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
+import SizeChartModal from '../components/SizeChartModal.jsx';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -20,6 +21,7 @@ export default function ProductDetailPage() {
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState(null);
+  const [showSizeChart, setShowSizeChart] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,7 +175,16 @@ export default function ProductDetailPage() {
           )}
 
           <div className="mb-6">
-            <p className="text-sm font-medium text-ink mb-3">Select size</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-sm font-medium text-ink">Select size</p>
+              <button
+                type="button"
+                onClick={() => setShowSizeChart(true)}
+                className="text-xs text-teal hover:text-teal-dark underline"
+              >
+                Size guide
+              </button>
+            </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {sortedVariants.map((v) => {
                 const available = v.availableStock ?? 0;
@@ -232,6 +243,8 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <SizeChartModal open={showSizeChart} onClose={() => setShowSizeChart(false)} />
     </div>
   );
 }
