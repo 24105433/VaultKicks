@@ -1,0 +1,564 @@
+\# VaultKicks — Known Issues and Future Work
+
+
+
+This document inventories incomplete features, deferred scope, and technical debt accumulated during the capstone build (Phases 1 through F9a). It is not a TODO list of bugs to fix before submission — every item below is either intentionally out of scope, deferred to a post-MVP iteration, or a known limitation with a working mitigation in place today.
+
+
+
+The intent is twofold: provide an honest assessment of what the system does and does not do, and outline a credible Phase 12+ roadmap for continued development.
+
+
+
+\---
+
+
+
+\## 1. Backend — Error Handling and API Contracts
+
+
+
+\### 1.1 Missing JSON parse error handler
+
+\*\*Status:\*\* Known limitation. JSON parse errors return HTTP 500 with empty body instead of HTTP 400 with a structured error code.
+
+
+
+\*\*Reason:\*\* `GlobalExceptionHandler` does not register a handler for `HttpMessageNotReadableException`. The current handler covers validation errors (`MethodArgumentNotValidException`), business-rule violations (`BusinessException`, added in F9a), authentication failures, and several domain-specific exceptions (`EmailAlreadyExistsException`, `EmptyCartException`, `IdempotencyConflictException`, etc.), but malformed JSON falls through to Spring's default handler.
+
+
+
+\*\*Mitigation:\*\* Frontend treats any non-2xx response with no `errorCode` as a generic failure and displays a friendly error message. Users do not see the 500 directly.
+
+
+
+\*\*Future fix:\*\* Add `@ExceptionHandler(HttpMessageNotReadableException.class)` returning `400` with `errorCode: "INVALID\_REQUEST\_BODY"`.
+
+
+
+\### 1.2 Defense-in-depth on admin endpoints
+
+\*\*Status:\*\* Known limitation. `AdminCatalogController`, `AdminOrderController`, and `AdminBrandController` rely solely on URL-based gating (`SecurityConfig.requestMatchers("/api/admin/\*\*").hasRole("ADMIN")`) for authorization. They do not use `@PreAuthorize` annotations on individual handler methods.
+
+
+
+\*\*Reason:\*\* URL gating works correctly for the current routing structure. Adding method-level annotations is defense-in-depth — if SecurityConfig were ever modified incorrectly, method-level checks would still prevent unauthorized access.
+
+
+
+\*\*Future fix:\*\* Add `@PreAuthorize("hasRole('ADMIN')")` to all admin controller methods.
+
+
+
+\### 1.3 DTO field naming inconsistencies
+
+\*\*Status:\*\* Known minor inconsistency. Several DTO field pairs differ between admin and customer-facing endpoints:
+
+
+
+| Customer DTO | Admin DTO |
+
+|---|---|
+
+| `productCondition` | `condition` |
+
+| `phoneNumber` (UserResponse) | `phone` (UpdateProfileRequest) |
+
+
+
+\*\*Reason:\*\* DTOs evolved independently across phases. The frontend handles both via explicit field mapping in the API client layer.
+
+
+
+\*\*Future fix:\*\* Standardize on a single naming convention (suggest customer-facing names — `productCondition`, `phoneNumber`) and update admin DTOs to match. Requires coordinated frontend changes.
+
+
+
+\### 1.4 Admin orders pagination math
+
+\*\*Status:\*\* Cosmetic bug. The "Showing X of Y matching orders" indicator on the admin orders page calculates `totalPages \* PAGE\_SIZE` instead of `totalElements`, causing the displayed count to over-report by up to `PAGE\_SIZE - 1` on the last page.
+
+
+
+\*\*Future fix:\*\* Use `totalElements` directly from the Spring Data `Page` response.
+
+
+
+\### 1.5 Cancelled status filter scope
+
+\*\*Status:\*\* Known design limitation. The "Cancelled" tab on admin orders filters by `OrderStatus.CANCELLED` only. It does not include `FAILED` (payment failed) or `EXPIRED` (reservation expired) orders, which are visually grouped under "Cancelled" on the customer-facing view.
+
+
+
+\*\*Reason:\*\* Backend takes a single `OrderStatus` value via the controller's status query param. Customer view performs the OR-grouping client-side after loading.
+
+
+
+\*\*Future fix:\*\* Either accept multiple status values (comma-separated) on the admin endpoint, or define a synthetic "ANY\_CANCELLED" status that the controller maps to the underlying three.
+
+
+
+\### 1.6 Address creation response missing timestamps
+
+\*\*Status:\*\* Cosmetic. POST `/api/me/addresses` returns the new address with `createdAt: null` because Hibernate does not flush the persistence context before serializing the response. A subsequent GET returns the populated value.
+
+
+
+\*\*Future fix:\*\* Call `entityManager.flush()` after `save()`, or use `@PostPersist` on the entity to populate `createdAt` synchronously.
+
+
+
+\### 1.7 Brand management is create-only
+
+\*\*Status:\*\* Known limitation. Admins can create brands via the `+ Add new brand` modal in product create/edit forms, but there is no UI or API to rename, delete, or merge brands.
+
+
+
+\*\*Reason:\*\* F9a scope was deliberately narrow — solve the typo problem at product creation time. Brand renames cascade through every product that references the brand and require careful FK handling. Brand deletion requires deciding what to do with products still referencing the brand.
+
+
+
+\*\*Mitigation:\*\* Brand list is small (currently 9 seeded). Manual SQL is the workaround for cleanup.
+
+
+
+\*\*Future fix:\*\* Add `PUT /api/admin/brands/{id}` (rename, FK cascades automatically) and `DELETE /api/admin/brands/{id}` (only if no products reference the brand). Add admin-side brand management page.
+
+
+
+\### 1.8 Authentication endpoint expects form-urlencoded, not JSON
+
+\*\*Status:\*\* Known API contract quirk. `POST /api/auth/login` uses Spring Security's default form-login filter, which expects `Content-Type: application/x-www-form-urlencoded`, not JSON. Sending JSON returns `401 INVALID\_CREDENTIALS` even with correct credentials, which is misleading.
+
+
+
+\*\*Reason:\*\* Capstone uses out-of-the-box Spring Security form login. A custom JSON login filter was not implemented.
+
+
+
+\*\*Mitigation:\*\* The frontend uses `URLSearchParams` to format the body correctly. Manual API testing via PowerShell or curl must use form encoding. Documented for testers.
+
+
+
+\*\*Future fix:\*\* Add a custom `JsonAuthenticationFilter` that accepts JSON request bodies and produces a clearer error response. Or accept this as a Spring Security idiom.
+
+
+
+\---
+
+
+
+\## 2. Backend — Test Coverage Gaps
+
+
+
+\### 2.1 F6 (order history) not end-to-end verified
+
+\*\*Status:\*\* Known coverage gap. `OrderController.getMyOrders` and `OrderController.getMyOrder` have unit-level coverage in their respective service tests, but the F6 frontend integration was not manually walked through end-to-end before F7 began.
+
+
+
+\*\*Reason:\*\* Phase pacing — F7 (admin) was time-critical for the verification flow demo, and F6's surface area is narrow (read-only listing).
+
+
+
+\*\*Mitigation:\*\* All listed orders render correctly in defense smoke tests. No issues observed during F8b visual verification.
+
+
+
+\*\*Future fix:\*\* Manual e2e test of: PENDING\_PAYMENT resume flow, "Buy it again" cart-add, status filter accuracy, date filter boundary cases.
+
+
+
+\### 2.2 Race-condition demo test brittleness
+
+\*\*Status:\*\* Known sensitivity. The pessimistic-locking integration test in `CheckoutServiceConcurrencyTest` uses `Thread.sleep` and a `CountDownLatch` to coordinate two concurrent threads. On slow CI runners, the test could theoretically flake.
+
+
+
+\*\*Mitigation:\*\* Test passes consistently on the development machine. Marker is `@Tag("concurrency")` so it can be excluded from quick runs if needed.
+
+
+
+\*\*Future fix:\*\* Replace `Thread.sleep` with explicit synchronization barriers, or move the demo to an integration test using Testcontainers with a real MySQL instance.
+
+
+
+\---
+
+
+
+\## 3. Frontend — UX Polish
+
+
+
+\### 3.1 Browser autofill styling override
+
+\*\*Status:\*\* Resolved in F8b-1 followup with a `:-webkit-autofill` CSS override in `index.css`. Listed here for completeness — Chrome's default autofill behavior tints input backgrounds yellow/blue, which clashes with the cream theme. The override forces a white background and ink text on autofilled fields.
+
+
+
+\### 3.2 Loading skeleton visibility
+
+\*\*Status:\*\* Known minor. Skeleton placeholders use `bg-stone-200` on cream pages. Visible but subtle. Some users may not notice the loading state on faster connections.
+
+
+
+\*\*Future fix:\*\* Add a subtle pulse animation amplitude increase, or add an explicit "Loading..." text label for accessibility.
+
+
+
+\### 3.3 Disabled button contrast
+
+\*\*Status:\*\* Acceptable. `opacity-50` is applied to disabled buttons across the app. On the cream theme, this can wash out enough that some users may not register the button as present.
+
+
+
+\*\*Mitigation:\*\* Disabled buttons are accompanied by explanatory text ("Select a size first", "Adding to cart…").
+
+
+
+\*\*Future fix:\*\* Use a dedicated disabled state token (e.g., `bg-cream-dark text-ink-faint`) instead of opacity reduction.
+
+
+
+\### 3.4 Modal keyboard accessibility
+
+\*\*Status:\*\* Partial. Modals close via Escape key (native `<dialog>` behavior) and backdrop click. Tab focus is not explicitly trapped within the modal — users can Tab out to background elements while the modal is open.
+
+
+
+\*\*Future fix:\*\* Add focus trap using `inert` attribute on the underlying page, or a focus-management library.
+
+
+
+\### 3.5 Mobile responsiveness not formally verified
+
+\*\*Status:\*\* Known coverage gap. The app uses Tailwind responsive prefixes throughout (`md:`, `lg:`) and adapts grids appropriately, but no systematic device-width testing was performed across all pages.
+
+
+
+\*\*Mitigation:\*\* All breakpoints tested at 320px (small mobile), 768px (tablet), and 1280px+ (desktop) via DevTools during development. No layout breaks observed.
+
+
+
+\*\*Future fix:\*\* Test on physical devices (iOS Safari, Android Chrome) before any production deployment.
+
+
+
+\### 3.6 Cart badge animation
+
+\*\*Status:\*\* Cosmetic. Adding an item to cart updates the navbar badge count immediately via Zustand reactivity, but the change is not animated. A brief scale or color pulse would improve perceived feedback.
+
+
+
+\---
+
+
+
+\## 4. Frontend — Test Coverage
+
+
+
+\### 4.1 No automated frontend tests
+
+\*\*Status:\*\* Known. The frontend has no unit, component, or e2e test coverage. All verification has been manual.
+
+
+
+\*\*Reason:\*\* Capstone scope prioritized backend correctness (where business logic lives) and visual fidelity. Frontend test infrastructure (Vitest, React Testing Library, Playwright) was not introduced.
+
+
+
+\*\*Mitigation:\*\* Backend tests cover all API contracts. Manual smoke tests performed at every phase boundary (F1 through F9a).
+
+
+
+\*\*Future fix:\*\* Add Vitest + React Testing Library for component-level tests on critical paths: cart store reducers, checkout idempotency, admin verification action flows, BrandSelector behavior.
+
+
+
+\---
+
+
+
+\## 5. Deferred Features (Post-MVP Roadmap)
+
+
+
+\### 5.1 Phase 12 — Order fulfillment workflow
+
+\*\*Scope:\*\* Add `PROCESSING`, `SHIPPED`, `DELIVERED` order statuses with admin-side state transitions, tracking number capture, customer-side cancellation before shipment, and shipping notification emails.
+
+
+
+\*\*Estimated effort:\*\* 4–6 hours backend + 2 hours frontend + tests.
+
+
+
+\*\*Status:\*\* Out of capstone scope. A `TODO` comment is placed in `AdminOrderDetailPage.jsx` at the location where the fulfillment UI would be added.
+
+
+
+\### 5.2 Phase 13 — Admin user management
+
+\*\*Scope:\*\* Admin-side user listing, role assignment (promote to ADMIN, demote to CUSTOMER), and account deactivation. No backend endpoints exist for these operations today.
+
+
+
+\*\*Estimated effort:\*\* 2 hours backend + 30 minutes frontend.
+
+
+
+\*\*Status:\*\* Out of capstone scope. Admin user is created today via direct SQL (`UPDATE users SET role = 'ROLE\_ADMIN' WHERE email = ...`), which is acceptable for a single-admin demo system.
+
+
+
+\### 5.3 Local file upload for product images
+
+\*\*Scope:\*\* Replace the current URL-paste image input with direct file upload (multipart form), with progress UI, server-side validation (MIME type, max size), local filesystem or S3/Cloudinary storage, and signed upload URLs.
+
+
+
+\*\*Estimated effort:\*\* 3 hours.
+
+
+
+\*\*Status:\*\* Out of capstone scope. URL-paste works for the current product set, where images are sourced from official brand sites or `placehold.co`.
+
+
+
+\### 5.4 Email notifications
+
+\*\*Scope:\*\* Send transactional emails for: account registration, password reset, order placed, order paid, order shipped (post-Phase 12), order cancelled.
+
+
+
+\*\*Estimated effort:\*\* 2 hours backend + email template work.
+
+
+
+\*\*Status:\*\* Not started. The system has no SMTP configuration. Capstone requirements did not mandate email integration.
+
+
+
+\### 5.5 Real payment gateway integration
+
+\*\*Scope:\*\* Replace `MockPaymentService` with a real PCI-compliant payment integration (PayMongo or Stripe for the Philippines market).
+
+
+
+\*\*Estimated effort:\*\* 1–2 weeks including PCI compliance review and merchant account setup.
+
+
+
+\*\*Status:\*\* Explicitly out of capstone scope. The mock payment service is sufficient to demonstrate the order lifecycle, idempotency, reservation expiry, and failure-handling flows the capstone targets.
+
+
+
+\### 5.6 Catalog filter and sort enhancements (F8c shipped)
+
+\*\*Scope shipped in F8c:\*\* Brand filter (F8a-extension), price range filter (`minPrice`/`maxPrice`), and sort options (newest first, price ascending, price descending, name A-Z). All filters compose, all are URL-bookmarkable.
+
+
+
+\*\*Remaining scope:\*\* Size availability filtering (e.g., "show only products with US 10 in stock"). Not implemented because it requires joining through `size\_variants` and aggregating availability per product.
+
+
+
+\*\*Estimated effort:\*\* 1.5 hours.
+
+
+
+\*\*Status:\*\* Deferred. Current filter set is sufficient for capstone demo.
+
+
+
+\### 5.7 Product detail size chart
+
+\*\*Scope:\*\* Add a "Size guide" modal on the product detail page with US/EU/UK/CM conversion tables for men's and women's sizing.
+
+
+
+\*\*Estimated effort:\*\* 30 minutes.
+
+
+
+\*\*Status:\*\* Planned for Phase F8d.
+
+
+
+\---
+
+
+
+\## 6. Pre-Defense Cleanup Checklist
+
+
+
+The following are not technical debt but cosmetic items to address before defense screenshots and demos:
+
+
+
+\- \[ ] \*\*Critical: Clean test products from catalog.\*\* The catalog currently contains \~17 products with SKUs like `test 1`, `test 2` ... `test 20` and garbage model names like `puma1`, `1`, `nike 2`, with prices like ₱200 and ₱500. These were created during F8c pagination testing. They must be removed or marked inactive before defense. Suggested SQL:
+
+```sql
+
+&#x20; UPDATE products SET active = 0 WHERE sku LIKE 'test %';
+
+```
+
+&#x20; (Soft-deletes them — they remain in the DB for the admin "All" tab if needed for testing, but disappear from the customer catalog.)
+
+\- \[ ] Replace test address ("as · as / as, as / PH") with realistic data on the primary test account
+
+\- \[ ] Reset `lastName` on `customer@vk.com` (currently "RobleUpdated" from a 9.7a profile-edit smoke test)
+
+\- \[ ] Create at least one well-formed product per brand for full brand-card demo (after test products are cleaned, you'll have 5 real products covering Nike, Adidas, New Balance — Asics, Converse, Hoka, Puma, Skechers, Vans need at least one each)
+
+\- \[ ] Practice the verification flow demo end-to-end 2–3 times until smooth
+
+\- \[ ] (Optional) Lower `CheckoutService.RESERVATION\_TTL\_MINUTES` to 1 minute for one demo run to show reservation expiry, then revert (do not commit)
+
+\- \[ ] Verify clean DB state — no soft-deleted TEST products surfacing in admin views
+
+
+
+\---
+
+
+
+\## 7. Workflow Notes for Future Maintainers
+
+
+
+\### 7.1 Tailwind config changes require Vite cache wipe
+
+When modifying `tailwind.config.js` or `index.css`'s `@layer` definitions, Vite's HMR does not reliably pick up new utility class generation. After config changes:
+
+
+
+```powershell
+
+cd frontend
+
+Remove-Item -Recurse -Force node\_modules\\.vite -ErrorAction SilentlyContinue
+
+npm run dev
+
+```
+
+
+
+Then hard-refresh the browser (`Ctrl+Shift+R`).
+
+
+
+\### 7.2 Spring Boot does not auto-reload Java source changes
+
+After Cursor or any editor modifies a `.java` file, the running Spring Boot JVM continues executing the OLD compiled bytecode. This is not a Spring Boot bug — Java has no built-in hot-reload for class files. \*\*Always restart the backend after Java source changes\*\*, especially after AI-assisted edits to controllers, services, or specifications. Symptom: API endpoint returns stale behavior even though the source file looks correct.
+
+
+
+```powershell
+
+\# In the Spring Boot terminal: Ctrl+C, then:
+
+.\\mvnw.cmd spring-boot:run
+
+```
+
+
+
+Wait for `Started VaultKicksApplication` before testing.
+
+
+
+\### 7.3 Zustand selector pattern
+
+This codebase uses Zustand v5. Selectors must be single-property — never object selectors:
+
+
+
+```js
+
+// CORRECT
+
+const user = useAuthStore((s) => s.user);
+
+const status = useAuthStore((s) => s.status);
+
+
+
+// WRONG — causes infinite re-render
+
+const { user, status } = useAuthStore((s) => ({ user: s.user, status: s.status }));
+
+```
+
+
+
+\### 7.4 Idempotency lifecycle
+
+The checkout flow uses an idempotency key persisted in `localStorage` under the key `vk:checkout`. This key is set when a checkout starts and explicitly cleared on every terminal state (success, failure, expiry, manual abandonment). If a key is found on app load, the checkout flow can resume. See `frontend/src/stores/checkoutStore.js`.
+
+
+
+\### 7.5 Database backups before schema migrations
+
+Schema migrations (Flyway `V\*.sql` files) are forward-only and irreversible against a running database. Before applying a new migration that alters existing tables (DROP COLUMN, ADD CONSTRAINT, etc.), take a backup:
+
+
+
+```powershell
+
+mysqldump -u root -p vaultkicks\_dev > vaultkicks\_dev\_pre\_VN.sql
+
+```
+
+
+
+If the migration corrupts data, restore via:
+
+
+
+```powershell
+
+mysql -u root -p vaultkicks\_dev < vaultkicks\_dev\_pre\_VN.sql
+
+```
+
+
+
+Backup files should NOT be committed to the repo. Add `\*.sql` (or specifically `vaultkicks\_dev\_pre\_\*.sql`) to `.gitignore` if they accumulate locally.
+
+
+
+\### 7.6 Authentication for manual API testing
+
+The login endpoint expects form-urlencoded, not JSON. PowerShell example:
+
+
+
+```powershell
+
+Invoke-WebRequest -Uri "http://localhost:8080/api/auth/login" `
+
+&#x20;   -Method Post `
+
+&#x20;   -Body @{email="admin@vk.com"; password="AdminP@ss123"} `
+
+&#x20;   -SessionVariable session
+
+
+
+\# Use $session for subsequent admin API calls:
+
+Invoke-RestMethod -Uri "http://localhost:8080/api/admin/brands" -WebSession $session
+
+```
+
+
+
+JSON body returns `401 INVALID\_CREDENTIALS` even with correct credentials — see section 1.8.
+
