@@ -562,3 +562,18 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/brands" -WebSession $ses
 
 JSON body returns `401 INVALID\_CREDENTIALS` even with correct credentials — see section 1.8.
 
+
+## F10b — deferred verification (added 2026-05-11)
+
+Two manual UI flows were not exercised before F10b ship. Backend service-layer
+unit tests cover the logic; the gap is the admin UI wiring.
+
+1. **Deactivate non-last colorway** — toggle Chicago inactive while Bred is
+   active. Expected: succeeds, Bred becomes the primary colorway returned by
+   the customer-facing flat fields.
+2. **Deactivate last active colorway** — toggle the only remaining active
+   colorway inactive. Expected: 422 with code `CANNOT_DEACTIVATE_LAST_COLORWAY`,
+   admin UI surfaces the error inline.
+
+Verify both before defense. If either fails, file as a bug and patch before
+F10c ships (F10c assumes at least one active colorway always exists per product).
