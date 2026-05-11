@@ -12,10 +12,8 @@ function deriveFormFromProduct(product) {
   return {
     brand: product.brand || '',
     model: product.model || '',
-    colorway: product.colorway || '',
     description: product.description || '',
     condition: product.condition || 'NEW',
-    basePrice: product.basePrice != null ? String(product.basePrice) : '',
   };
 }
 
@@ -26,7 +24,6 @@ export default function ProductBasicForm({ product, onUpdated }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [savedMessage, setSavedMessage] = useState(null);
 
-  // Re-sync form when product is updated externally (e.g., after verify)
   useEffect(() => {
     setForm(deriveFormFromProduct(product));
   }, [product]);
@@ -37,15 +34,11 @@ export default function ProductBasicForm({ product, onUpdated }) {
     setSavedMessage(null);
   };
 
-  // Detect dirty state by comparing to product
   const isDirty = (() => {
     if (form.brand !== (product.brand || '')) return true;
     if (form.model !== (product.model || '')) return true;
-    if (form.colorway !== (product.colorway || '')) return true;
     if (form.description !== (product.description || '')) return true;
     if (form.condition !== product.condition) return true;
-    const currentBasePrice = product.basePrice != null ? String(product.basePrice) : '';
-    if (form.basePrice !== currentBasePrice) return true;
     return false;
   })();
 
@@ -55,14 +48,10 @@ export default function ProductBasicForm({ product, onUpdated }) {
     setFieldErrors({});
     setSavedMessage(null);
 
-    // Client-side validation
     const errors = {};
     if (!form.brand.trim()) errors.brand = 'Brand is required';
     if (!form.model.trim()) errors.model = 'Model is required';
     if (!form.condition) errors.condition = 'Condition is required';
-    if (!form.basePrice || parseFloat(form.basePrice) < 0) {
-      errors.basePrice = 'Valid base price is required';
-    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -73,10 +62,8 @@ export default function ProductBasicForm({ product, onUpdated }) {
       const updated = await updateAdminProduct(product.id, {
         brand: form.brand.trim(),
         model: form.model.trim(),
-        colorway: form.colorway.trim() || null,
         description: form.description.trim() || null,
         condition: form.condition,
-        basePrice: parseFloat(form.basePrice),
       });
       onUpdated(updated);
       setSavedMessage('Changes saved.');
@@ -99,20 +86,10 @@ export default function ProductBasicForm({ product, onUpdated }) {
     <div className="bg-white border border-cream-border rounded-lg p-6">
       <h2 className="font-semibold text-lg mb-1">Basic info</h2>
       <p className="text-sm text-ink-soft mb-5">
-        SKU is set when creating the product and cannot be changed.
+        Product-level fields only. SKU, base price, and colorway name are edited per colorway (tabs above).
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label className="block text-sm font-medium text-ink mb-1">SKU</label>
-          <input
-            type="text"
-            value={product.sku}
-            disabled
-            className="input-field opacity-60 cursor-not-allowed"
-          />
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-ink mb-1">Brand *</label>
@@ -142,44 +119,17 @@ export default function ProductBasicForm({ product, onUpdated }) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-ink mb-1">Colorway</label>
-          <input
-            type="text"
-            value={form.colorway}
-            onChange={handleChange('colorway')}
+          <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
+          <select
+            value={form.condition}
+            onChange={handleChange('condition')}
             disabled={submitting}
-            maxLength={150}
-            className="input-field"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1">Condition *</label>
-            <select
-              value={form.condition}
-              onChange={handleChange('condition')}
-              disabled={submitting}
-              className="input-field"
-            >
-              {CONDITIONS.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1">Base price (₱) *</label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.basePrice}
-              onChange={handleChange('basePrice')}
-              disabled={submitting}
-              className="input-field"
-            />
-            {fieldErrors.basePrice && <p className="text-xs text-danger mt-1">{fieldErrors.basePrice}</p>}
-          </div>
+            className="input-field max-w-md"
+          >
+            {CONDITIONS.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
         </div>
 
         <div>

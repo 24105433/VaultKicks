@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { addImage, removeImage } from '../../api/admin.js';
 
-export default function ProductImagesSection({ product, onUpdated }) {
-  const images = (product.images || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
+export default function ProductImagesSection({ productId, colorwayId, images, onUpdated }) {
+  const sorted = (images || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
+
+  if (!colorwayId) {
+    return (
+      <div className="bg-white border border-cream-border rounded-lg p-6">
+        <h2 className="font-semibold text-lg mb-1">Images</h2>
+        <p className="text-sm text-ink-soft">Select a colorway to manage images.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white border border-cream-border rounded-lg p-6">
@@ -11,14 +20,15 @@ export default function ProductImagesSection({ product, onUpdated }) {
         Paste image URLs (any HTTPS URL). The first image is shown as the primary in the catalog.
       </p>
 
-      {images.length === 0 ? (
+      {sorted.length === 0 ? (
         <p className="text-sm text-ink-soft mb-6">No images yet.</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-6">
-          {images.map((image) => (
+          {sorted.map((image) => (
             <ImageThumbnail
               key={image.id}
-              productId={product.id}
+              productId={productId}
+              colorwayId={colorwayId}
               image={image}
               onUpdated={onUpdated}
             />
@@ -26,12 +36,12 @@ export default function ProductImagesSection({ product, onUpdated }) {
         </div>
       )}
 
-      <AddImageForm productId={product.id} onUpdated={onUpdated} />
+      <AddImageForm productId={productId} colorwayId={colorwayId} onUpdated={onUpdated} />
     </div>
   );
 }
 
-function ImageThumbnail({ productId, image, onUpdated }) {
+function ImageThumbnail({ productId, colorwayId, image, onUpdated }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
@@ -40,7 +50,7 @@ function ImageThumbnail({ productId, image, onUpdated }) {
     setDeleting(true);
     setError(null);
     try {
-      const updated = await removeImage(productId, image.id);
+      const updated = await removeImage(productId, colorwayId, image.id);
       onUpdated(updated);
     } catch (e) {
       setError(e.message || 'Could not delete');
@@ -96,7 +106,7 @@ function ImageThumbnail({ productId, image, onUpdated }) {
   );
 }
 
-function AddImageForm({ productId, onUpdated }) {
+function AddImageForm({ productId, colorwayId, onUpdated }) {
   const [imageUrl, setImageUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -117,7 +127,7 @@ function AddImageForm({ productId, onUpdated }) {
 
     setSubmitting(true);
     try {
-      const updated = await addImage(productId, { imageUrl: url });
+      const updated = await addImage(productId, colorwayId, { imageUrl: url });
       onUpdated(updated);
       setImageUrl('');
     } catch (e) {

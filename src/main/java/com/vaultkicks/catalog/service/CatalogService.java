@@ -9,6 +9,7 @@ import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.ProductRepository;
 import com.vaultkicks.common.enums.VerificationStatus;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -82,6 +83,16 @@ public class CatalogService {
             predicates.add(cb.isTrue(root.get("active")));
             predicates.add(cb.equal(root.get("verificationStatus"), VerificationStatus.AUTHENTIC_VERIFIED));
 
+            Subquery<Colorway> hasSellableColorway = query.subquery(Colorway.class);
+            Root<Colorway> sellCwRoot = hasSellableColorway.from(Colorway.class);
+            Join<Colorway, SizeVariant> sellSvJoin = sellCwRoot.join("sizeVariants");
+            hasSellableColorway.select(sellCwRoot)
+                    .where(cb.and(
+                            cb.equal(sellCwRoot.get("product").get("id"), root.get("id")),
+                            cb.isTrue(sellCwRoot.get("active")),
+                            cb.isTrue(sellSvJoin.get("active"))));
+            predicates.add(cb.exists(hasSellableColorway));
+
             if (q != null && !q.isBlank()) {
                 String pattern = "%" + q.toLowerCase().trim() + "%";
 
@@ -139,7 +150,16 @@ public class CatalogService {
         if (!product.isPurchasable()) {
             throw new ResourceNotFoundException("Product not found: " + id);  // hide existence from public
         }
+        if (!hasPublicSellableColorway(product)) {
+            throw new ResourceNotFoundException("Product not found: " + id);
+        }
         return toDetail(product);
+    }
+
+    private boolean hasPublicSellableColorway(Product product) {
+        return product.getColorways().stream()
+                .filter(Colorway::isActive)
+                .anyMatch(cw -> cw.getSizeVariants().stream().anyMatch(SizeVariant::isActive));
     }
 
     private ProductSummaryResponse toSummary(Product p) {

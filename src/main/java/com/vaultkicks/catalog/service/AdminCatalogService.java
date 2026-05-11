@@ -134,16 +134,6 @@ public class AdminCatalogService {
             product.setCondition(request.condition());
         }
 
-        if (request.colorway() != null || request.basePrice() != null) {
-            Colorway first = firstColorway(product);
-            if (request.colorway() != null) {
-                first.setName(request.colorway().trim());
-            }
-            if (request.basePrice() != null) {
-                first.setBasePrice(request.basePrice());
-            }
-        }
-
         Product saved = productRepository.save(product);
         log.info("Admin updated product [id={}]", saved.getId());
         return toAdminResponse(saved);
@@ -198,11 +188,11 @@ public class AdminCatalogService {
         return toAdminResponse(product);
     }
 
-    // ---------- Size variants (first colorway only in F10a) ----------
+    // ---------- Size variants (per colorway, F10b) ----------
 
-    public AdminProductResponse upsertSizeVariant(UUID productId, UpsertSizeVariantRequest request) {
+    public AdminProductResponse upsertSizeVariant(UUID productId, UUID colorwayId, UpsertSizeVariantRequest request) {
         Product product = loadProduct(productId);
-        Colorway colorway = firstColorway(product);
+        Colorway colorway = resolveColorway(product, colorwayId);
 
         SizeVariant variant = colorway.getSizeVariants().stream()
                 .filter(sv -> sv.isActive() && sv.getSizeLabel().equalsIgnoreCase(request.sizeLabel().trim()))
@@ -223,14 +213,14 @@ public class AdminCatalogService {
         variant.setPriceOverride(request.priceOverride());
 
         productRepository.save(product);  // cascade saves the variant
-        log.info("Admin upserted size variant [productId={}, size={}, stock={}]",
-                productId, request.sizeLabel(), request.stockOnHand());
-        return toAdminResponse(product);
+        log.info("Admin upserted size variant [productId={}, colorwayId={}, size={}, stock={}]",
+                productId, colorwayId, request.sizeLabel(), request.stockOnHand());
+        return toAdminResponse(loadProduct(productId));
     }
 
-    public AdminProductResponse deactivateSizeVariant(UUID productId, UUID variantId) {
+    public AdminProductResponse deactivateSizeVariant(UUID productId, UUID colorwayId, UUID variantId) {
         Product product = loadProduct(productId);
-        Colorway colorway = firstColorway(product);
+        Colorway colorway = resolveColorway(product, colorwayId);
 
         SizeVariant variant = colorway.getSizeVariants().stream()
                 .filter(sv -> sv.getId().equals(variantId))
@@ -239,15 +229,16 @@ public class AdminCatalogService {
 
         variant.setActive(false);
         productRepository.save(product);
-        log.info("Admin deactivated size variant [productId={}, variantId={}]", productId, variantId);
-        return toAdminResponse(product);
+        log.info("Admin deactivated size variant [productId={}, colorwayId={}, variantId={}]",
+                productId, colorwayId, variantId);
+        return toAdminResponse(loadProduct(productId));
     }
 
-    // ---------- Images (first colorway only in F10a) ----------
+    // ---------- Images (per colorway, F10b) ----------
 
-    public AdminProductResponse addImage(UUID productId, CreateImageRequest request) {
+    public AdminProductResponse addImage(UUID productId, UUID colorwayId, CreateImageRequest request) {
         Product product = loadProduct(productId);
-        Colorway colorway = firstColorway(product);
+        Colorway colorway = resolveColorway(product, colorwayId);
 
         int order = request.sortOrder() != null ? request.sortOrder() : colorway.getImages().size();
 
@@ -259,13 +250,13 @@ public class AdminCatalogService {
         colorway.getImages().add(image);
 
         productRepository.save(product);
-        log.info("Admin added image [productId={}, sortOrder={}]", productId, order);
-        return toAdminResponse(product);
+        log.info("Admin added image [productId={}, colorwayId={}, sortOrder={}]", productId, colorwayId, order);
+        return toAdminResponse(loadProduct(productId));
     }
 
-    public AdminProductResponse removeImage(UUID productId, UUID imageId) {
+    public AdminProductResponse removeImage(UUID productId, UUID colorwayId, UUID imageId) {
         Product product = loadProduct(productId);
-        Colorway colorway = firstColorway(product);
+        Colorway colorway = resolveColorway(product, colorwayId);
 
         boolean removed = colorway.getImages().removeIf(img -> img.getId().equals(imageId));
         if (!removed) {
@@ -273,8 +264,8 @@ public class AdminCatalogService {
         }
 
         productRepository.save(product);  // orphanRemoval=true triggers DELETE on the image
-        log.info("Admin removed image [productId={}, imageId={}]", productId, imageId);
-        return toAdminResponse(product);
+        log.info("Admin removed image [productId={}, colorwayId={}, imageId={}]", productId, colorwayId, imageId);
+        return toAdminResponse(loadProduct(productId));
     }
 
     // ---------- Helpers ----------
@@ -284,11 +275,11 @@ public class AdminCatalogService {
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
     }
 
-    private Colorway firstColorway(Product product) {
-        return colorwayRepository.findByProduct_IdOrderByCreatedAtAsc(product.getId())
-                .stream()
+    private Colorway resolveColorway(Product product, UUID colorwayId) {
+        return product.getColorways().stream()
+                .filter(c -> c.getId().equals(colorwayId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Product has no colorway: " + product.getId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Colorway not found in this product: " + colorwayId));
     }
 
     private User loadReviewer(String email) {
@@ -312,7 +303,10 @@ public class AdminCatalogService {
             throw new IllegalStateException("Product has no colorways: " + p.getId());
         }
 
-        AdminProductResponse.AdminColorwayDetail first = colorwayDetails.get(0);
+        AdminProductResponse.AdminColorwayDetail flatSource = colorwayDetails.stream()
+                .filter(AdminProductResponse.AdminColorwayDetail::active)
+                .findFirst()
+                .orElse(colorwayDetails.get(0));
 
         return new AdminProductResponse(
                 p.getId(),
@@ -325,11 +319,11 @@ public class AdminCatalogService {
                 p.getCreatedAt(),
                 p.getUpdatedAt(),
                 colorwayDetails,
-                first.sku(),
-                first.name(),
-                first.basePrice(),
-                first.sizeVariants(),
-                first.images()
+                flatSource.sku(),
+                flatSource.name(),
+                flatSource.basePrice(),
+                flatSource.sizeVariants(),
+                flatSource.images()
         );
     }
 

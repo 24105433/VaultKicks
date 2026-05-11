@@ -11,6 +11,10 @@ public interface ColorwayRepository extends JpaRepository<Colorway, UUID> {
 
     List<Colorway> findByProduct_IdOrderByCreatedAtAsc(UUID productId);
 
+    long countByProduct_IdAndActive(UUID productId, boolean active);
+
+    List<Colorway> findByProduct_IdAndActiveOrderByCreatedAtAsc(UUID productId, boolean active);
+
     Optional<Colorway> findBySkuIgnoreCase(String sku);
 
     boolean existsBySkuIgnoreCase(String sku);

@@ -65,32 +65,4 @@ public class AdminCatalogController {
             Authentication authentication) {
         return ResponseEntity.ok(adminCatalogService.rejectProduct(id, request, authentication.getName()));
     }
-
-    @PostMapping("/{id}/size-variants")
-    public ResponseEntity<AdminProductResponse> upsertSizeVariant(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpsertSizeVariantRequest request) {
-        return ResponseEntity.ok(adminCatalogService.upsertSizeVariant(id, request));
-    }
-
-    @DeleteMapping("/{id}/size-variants/{variantId}")
-    public ResponseEntity<AdminProductResponse> deactivateSizeVariant(
-            @PathVariable UUID id,
-            @PathVariable UUID variantId) {
-        return ResponseEntity.ok(adminCatalogService.deactivateSizeVariant(id, variantId));
-    }
-
-    @PostMapping("/{id}/images")
-    public ResponseEntity<AdminProductResponse> addImage(
-            @PathVariable UUID id,
-            @Valid @RequestBody CreateImageRequest request) {
-        return ResponseEntity.ok(adminCatalogService.addImage(id, request));
-    }
-
-    @DeleteMapping("/{id}/images/{imageId}")
-    public ResponseEntity<AdminProductResponse> removeImage(
-            @PathVariable UUID id,
-            @PathVariable UUID imageId) {
-        return ResponseEntity.ok(adminCatalogService.removeImage(id, imageId));
-    }
 }

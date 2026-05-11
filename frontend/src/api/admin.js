@@ -22,6 +22,20 @@ export function deactivateAdminProduct(id) {
   return api.delete(`/admin/products/${id}`);
 }
 
+// === Colorways (F10b) ===
+
+export function listColorways(productId) {
+  return api.get(`/admin/products/${productId}/colorways`);
+}
+
+export function createColorway(productId, payload) {
+  return api.post(`/admin/products/${productId}/colorways`, payload);
+}
+
+export function updateColorway(productId, colorwayId, payload) {
+  return api.patch(`/admin/products/${productId}/colorways/${colorwayId}`, payload);
+}
+
 // === Verification (used in F7b but exposed here) ===
 
 export function verifyProduct(id, notes) {
@@ -32,24 +46,24 @@ export function rejectProduct(id, notes) {
   return api.post(`/admin/products/${id}/reject`, { notes });
 }
 
-// === Size variants (used in F7b) ===
+// === Size variants (colorway-scoped, F10b) ===
 
-export function upsertSizeVariant(productId, payload) {
-  return api.post(`/admin/products/${productId}/size-variants`, payload);
+export function upsertSizeVariant(productId, colorwayId, payload) {
+  return api.post(`/admin/products/${productId}/colorways/${colorwayId}/variants`, payload);
 }
 
-export function deactivateSizeVariant(productId, variantId) {
-  return api.delete(`/admin/products/${productId}/size-variants/${variantId}`);
+export function deactivateSizeVariant(productId, colorwayId, variantId) {
+  return api.delete(`/admin/products/${productId}/colorways/${colorwayId}/variants/${variantId}`);
 }
 
-// === Images (used in F7b) ===
+// === Images (colorway-scoped, F10b) ===
 
-export function addImage(productId, payload) {
-  return api.post(`/admin/products/${productId}/images`, payload);
+export function addImage(productId, colorwayId, payload) {
+  return api.post(`/admin/products/${productId}/colorways/${colorwayId}/images`, payload);
 }
 
-export function removeImage(productId, imageId) {
-  return api.delete(`/admin/products/${productId}/images/${imageId}`);
+export function removeImage(productId, colorwayId, imageId) {
+  return api.delete(`/admin/products/${productId}/colorways/${colorwayId}/images/${imageId}`);
 }
 
 // === Admin Orders ===

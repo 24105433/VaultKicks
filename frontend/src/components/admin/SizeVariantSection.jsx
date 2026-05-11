@@ -7,8 +7,8 @@ function sizeLabelSortKey(label) {
   return match ? parseFloat(match[0]) : Infinity;
 }
 
-export default function SizeVariantSection({ product, onUpdated }) {
-  const activeVariants = (product.sizeVariants || [])
+export default function SizeVariantSection({ productId, colorwayId, variants, onUpdated }) {
+  const activeVariants = (variants || [])
     .filter((v) => v.active)
     .sort((a, b) => {
       const aKey = sizeLabelSortKey(a.sizeLabel);
@@ -16,6 +16,15 @@ export default function SizeVariantSection({ product, onUpdated }) {
       if (aKey !== bKey) return aKey - bKey;
       return a.sizeLabel.localeCompare(b.sizeLabel);
     });
+
+  if (!colorwayId) {
+    return (
+      <div className="bg-white border border-cream-border rounded-lg p-6">
+        <h2 className="font-semibold text-lg mb-1">Size variants</h2>
+        <p className="text-sm text-ink-soft">Select a colorway to manage variants.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white border border-cream-border rounded-lg p-6">
@@ -31,7 +40,8 @@ export default function SizeVariantSection({ product, onUpdated }) {
           {activeVariants.map((variant) => (
             <VariantRow
               key={variant.id}
-              productId={product.id}
+              productId={productId}
+              colorwayId={colorwayId}
               variant={variant}
               onUpdated={onUpdated}
             />
@@ -40,7 +50,8 @@ export default function SizeVariantSection({ product, onUpdated }) {
       )}
 
       <AddVariantForm
-        productId={product.id}
+        productId={productId}
+        colorwayId={colorwayId}
         existingLabels={activeVariants.map((v) => v.sizeLabel.toLowerCase())}
         onUpdated={onUpdated}
       />
@@ -48,7 +59,7 @@ export default function SizeVariantSection({ product, onUpdated }) {
   );
 }
 
-function VariantRow({ productId, variant, onUpdated }) {
+function VariantRow({ productId, colorwayId, variant, onUpdated }) {
   const [stockOnHand, setStockOnHand] = useState(String(variant.stockOnHand));
   const [priceOverride, setPriceOverride] = useState(
     variant.priceOverride != null ? String(variant.priceOverride) : ''
@@ -66,7 +77,7 @@ function VariantRow({ productId, variant, onUpdated }) {
     setSaving(true);
     setError(null);
     try {
-      const updated = await upsertSizeVariant(productId, {
+      const updated = await upsertSizeVariant(productId, colorwayId, {
         sizeLabel: variant.sizeLabel,
         stockOnHand: parseInt(stockOnHand, 10),
         priceOverride: priceOverride.trim() ? parseFloat(priceOverride) : null,
@@ -83,7 +94,7 @@ function VariantRow({ productId, variant, onUpdated }) {
     setDeactivating(true);
     setError(null);
     try {
-      const updated = await deactivateSizeVariant(productId, variant.id);
+      const updated = await deactivateSizeVariant(productId, colorwayId, variant.id);
       onUpdated(updated);
     } catch (e) {
       setError(e.message || 'Could not deactivate');
@@ -188,7 +199,7 @@ function VariantRow({ productId, variant, onUpdated }) {
   );
 }
 
-function AddVariantForm({ productId, existingLabels, onUpdated }) {
+function AddVariantForm({ productId, colorwayId, existingLabels, onUpdated }) {
   const [sizeLabel, setSizeLabel] = useState('');
   const [stockOnHand, setStockOnHand] = useState('');
   const [priceOverride, setPriceOverride] = useState('');
@@ -217,7 +228,7 @@ function AddVariantForm({ productId, existingLabels, onUpdated }) {
 
     setSubmitting(true);
     try {
-      const updated = await upsertSizeVariant(productId, {
+      const updated = await upsertSizeVariant(productId, colorwayId, {
         sizeLabel: trimmedLabel,
         stockOnHand: stock,
         priceOverride: priceOverride.trim() ? parseFloat(priceOverride) : null,
