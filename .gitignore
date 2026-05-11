@@ -14,3 +14,7 @@ frontend/dist/
 frontend/.env.development
 frontend/.env.production
 frontend/.env.local
+
+# Local DB snapshots — never commit
+*.sql.bak
+vaultkicks_dev_pre_*.sql
