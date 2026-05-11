@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { getProduct } from '../api/catalog.js';
 import { formatPeso } from '../utils/formatters.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
 import SizeChartModal from '../components/SizeChartModal.jsx';
+import ProductDetailColorwayPicker from './ProductDetailColorwayPicker.jsx';
+
+function getActiveColorways(product) {
+  const list = product?.colorways ?? [];
+  return list.filter((cw) => cw.active !== false);
+}
 
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const authStatus = useAuthStore((s) => s.status);
   const cartLoading = useCartStore((s) => s.loading);
   const addToCart = useCartStore((s) => s.add);
@@ -17,6 +24,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedColorwayId, setSelectedColorwayId] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -43,6 +51,36 @@ export default function ProductDetailPage() {
       });
     return () => { cancelled = true; };
   }, [id]);
+
+  const activeColorways = useMemo(
+    () => (product ? getActiveColorways(product) : []),
+    [product]
+  );
+
+  useEffect(() => {
+    if (!product || activeColorways.length === 0) return;
+    const param = searchParams.get('colorway');
+    const match = param && activeColorways.find((c) => c.sku === param);
+    const nextId = (match ?? activeColorways[0]).id;
+    setSelectedColorwayId(nextId);
+  }, [product, activeColorways, searchParams]);
+
+  const selectedColorway = useMemo(() => {
+    if (!activeColorways.length) return null;
+    return activeColorways.find((c) => c.id === selectedColorwayId) ?? activeColorways[0];
+  }, [activeColorways, selectedColorwayId]);
+
+  const handleSelectColorway = (cw) => {
+    setSelectedColorwayId(cw.id);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('colorway', cw.sku);
+      return next;
+    });
+    setActiveImageIndex(0);
+    setSelectedVariantId(null);
+    setAddError(null);
+  };
 
   const handleAddToCart = async () => {
     if (!selectedVariantId) return;
@@ -90,15 +128,27 @@ export default function ProductDetailPage() {
     );
   }
 
-  const imageUrls = product.imageUrls || [];
+  if (!selectedColorway || activeColorways.length === 0) {
+    return (
+      <div className="py-16 text-center max-w-md mx-auto">
+        <h1 className="text-2xl font-bold mb-2 text-ink">Currently unavailable</h1>
+        <p className="text-ink-soft mb-6">
+          This product has no active colorways right now. Please check back later or browse the catalog.
+        </p>
+        <Link to="/catalog" className="btn-secondary">Back to catalog</Link>
+      </div>
+    );
+  }
+
+  const imageUrls = selectedColorway.imageUrls || [];
   const mainImageUrl = imageUrls[activeImageIndex];
 
-  const sortedVariants = [...(product.sizeVariants || [])].sort((a, b) =>
+  const sortedVariants = [...(selectedColorway.sizeVariants || [])].sort((a, b) =>
     a.sizeLabel.localeCompare(b.sizeLabel, undefined, { numeric: true })
   );
 
   const selectedVariant = sortedVariants.find((v) => v.id === selectedVariantId);
-  const displayPrice = selectedVariant?.effectivePrice ?? product.basePrice;
+  const displayPrice = selectedVariant?.effectivePrice ?? selectedColorway.basePrice;
 
   const hasAnyStock = sortedVariants.some((v) => (v.availableStock ?? 0) > 0);
   let buttonLabel = 'Add to cart';
@@ -163,7 +213,7 @@ export default function ProductDetailPage() {
             {product.brand}
           </p>
           <h1 className="text-3xl font-bold leading-tight mb-1 text-ink">{product.model}</h1>
-          <p className="text-lg text-ink-soft mb-6">{product.colorway}</p>
+          <p className="text-lg text-ink-soft mb-6">{selectedColorway.name}</p>
 
           <p className="text-3xl font-bold mb-6 text-ink">{formatPeso(displayPrice)}</p>
 
@@ -173,6 +223,12 @@ export default function ProductDetailPage() {
               <p className="text-ink leading-relaxed whitespace-pre-line">{product.description}</p>
             </div>
           )}
+
+          <ProductDetailColorwayPicker
+            colorways={activeColorways}
+            selectedId={selectedColorway.id}
+            onSelect={handleSelectColorway}
+          />
 
           <div className="mb-6">
             <div className="flex items-center justify-between mb-3">
@@ -239,7 +295,7 @@ export default function ProductDetailPage() {
           )}
 
           <div className="mt-8 pt-6 border-t border-cream-border text-sm text-ink-soft space-y-1">
-            <p>SKU: <span className="text-ink">{product.sku}</span></p>
+            <p>SKU: <span className="text-ink" data-testid="product-detail-sku">{selectedColorway.sku}</span></p>
           </div>
         </div>
       </div>
