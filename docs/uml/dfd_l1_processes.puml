@@ -1,0 +1,63 @@
+@startuml dfd_l1_processes
+' DFD Level 1 — five major process areas + shared data stores (NFR-MNT-001 boundaries).
+' Same component / <<process>> / <<external>> / `database` notation as **dfd_l0_context.puml**.
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+skinparam component {
+BackgroundColor #E8F4FC
+BorderColor #2C3E50
+}
+
+rectangle "Customer\n<<external>>" as C1
+rectangle "Admin\n<<external>>" as A1
+rectangle "Mock Payment\n<<external>>" as MP1
+rectangle "Email Provider\n<<external>>" as EM1
+
+component "1.0 Identity Management\nFR-001–006" as P1 <<process>>
+component "2.0 Catalog / Discovery\nFR-010–016" as P2 <<process>>
+component "3.0 Reservation / Checkout\nFR-020–025" as P3 <<process>>
+component "4.0 Mock Payment\nFR-030–034" as P4 <<process>>
+component "5.0 Order Fulfillment\nFR-040–044, FR-050–055" as P5 <<process>>
+
+database "D1: users\naddresses" as DS1
+database "D2: products\ncolorways\nsize_variants\nimages" as DS2
+database "D3: carts\ncart_items" as DS3
+database "D4: reservations\norders\norder_items" as DS4
+database "D5: payments\nshipments\nnotifications\naudit" as DS5
+
+C1 <--> P1
+C1 <--> P2
+C1 <--> P3
+A1 <--> P1
+A1 <--> P5
+
+P1 <--> DS1
+P2 <--> DS2
+P3 <--> DS2
+P3 <--> DS3
+P3 <--> DS4
+P3 --> P4
+P4 <--> MP1
+P4 <--> DS4
+P4 <--> DS5
+P5 <--> DS2
+P5 <--> DS4
+P5 <--> DS5
+P5 --> EM1
+
+@enduml

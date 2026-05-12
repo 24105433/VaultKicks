@@ -1,0 +1,48 @@
+@startuml dfd_l0_context
+' DFD Level 0 — system context. **Notation:** PlantUML **component** diagram mapping to
+' textbook DFD: <<external>> rectangles = external entities; central component = system boundary;
+' labeled arrows = data flows (FR / NFR tags preserved from markdown source).
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+skinparam component {
+BackgroundColor #E8F4FC
+BorderColor #2C3E50
+}
+
+skinparam rectangle {
+BackgroundColor #F5F5F5
+BorderColor #2C3E50
+}
+
+rectangle "Customer\n<<external>>" as EXT_C
+rectangle "Admin\n<<external>>" as EXT_A
+rectangle "Mock Payment\n<<external>>" as EXT_MP
+rectangle "Email / SMTP\n<<external>>" as EXT_EM
+
+component "Vault Kicks System\n(Spring Boot core)" as SYS <<System>> #White
+
+EXT_C <--> SYS : Browse, cart, checkout,\norders, profile
+EXT_A <--> SYS : Inventory, verification,\norders, audit
+SYS <--> EXT_MP : Payment requests /\nstatus callbacks\n(FR-030–034)
+SYS --> EXT_EM : Outbound mail\n(FR-060–065, BR-06)
+
+note bottom of SYS
+  BR-06 / FR-065: notifications are **non-blocking** relative to core transactions.
+end note
+
+@enduml

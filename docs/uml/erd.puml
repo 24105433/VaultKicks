@@ -1,0 +1,259 @@
+@startuml erd
+' Logical / physical ERD (F10a): **colorways** between **products** and **size_variants** / **product_images**.
+' Crow's-foot notation via PlantUML `||--o{` style. Table names align with migrations where applicable.
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+entity users {
+  * id : UUID <<PK>>
+  --
+  * email : varchar <<UK>>
+  * password_hash : varchar
+  * role : enum
+  * first_name : varchar
+  * last_name : varchar
+  phone_number : varchar
+  * active : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity addresses {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  label : varchar
+  * recipient_name : varchar
+  * phone : varchar
+  * address_line_1 : varchar
+  address_line_2 : varchar
+  * city : varchar
+  * province : varchar
+  * zip_code : varchar
+  * country : char(2)
+  * is_default : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity brands {
+  * id : UUID <<PK>>
+  --
+  * name : varchar <<UK>>
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity products {
+  * id : UUID <<PK>>
+  --
+  * brand_id : UUID <<FK>>
+  * model : varchar
+  description : text
+  * product_condition : enum
+  * verification_status : enum
+  * active : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity colorways {
+  * id : UUID <<PK>>
+  --
+  * product_id : UUID <<FK>>
+  * sku : varchar <<UK>>
+  * name : varchar
+  * base_price : decimal(10,2)
+  * active : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity size_variants {
+  * id : UUID <<PK>>
+  --
+  * colorway_id : UUID <<FK>>
+  * size_label : varchar
+  * stock_on_hand : int
+  * committed_qty : int
+  price_override : decimal(10,2)
+  * active : boolean
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity product_images {
+  * id : UUID <<PK>>
+  --
+  * colorway_id : UUID <<FK>>
+  * image_url : varchar
+  * sort_order : int
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity authenticity_reviews {
+  * id : UUID <<PK>>
+  --
+  * product_id : UUID <<FK>>
+  * reviewer_user_id : UUID <<FK>>
+  * decision : enum
+  notes : text
+  * reviewed_at : timestamp
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity carts {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity cart_items {
+  * id : UUID <<PK>>
+  --
+  * cart_id : UUID <<FK>>
+  * size_variant_id : UUID <<FK>>
+  * quantity : int
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity reservations {
+  * id : UUID <<PK>>
+  --
+  * size_variant_id : UUID <<FK>>
+  * order_id : UUID <<FK>>
+  * quantity : int
+  * status : enum
+  * expires_at : timestamp
+  * created_at : timestamp
+}
+
+entity orders {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * status : enum
+  * total_amount : decimal(10,2)
+  * shipping_address_snapshot : varchar
+  * idempotency_key : UUID <<UK>>
+  paid_at : timestamp
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity order_items {
+  * id : UUID <<PK>>
+  --
+  * order_id : UUID <<FK>>
+  * size_variant_id : UUID <<FK>>
+  * quantity : int
+  * unit_price_at_purchase : decimal(10,2)
+  * line_total : decimal(10,2)
+}
+
+entity payments {
+  * id : UUID <<PK>>
+  --
+  * order_id : UUID <<FK>>
+  * amount : decimal(10,2)
+  * status : enum
+  mock_transaction_id : varchar
+  * created_at : timestamp
+}
+
+entity shipments {
+  * id : UUID <<PK>>
+  --
+  * order_id : UUID <<FK>> <<UK>>
+  courier_name : varchar
+  tracking_number : varchar
+  shipped_at : timestamp
+  delivered_at : timestamp
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity notification_logs {
+  * id : UUID <<PK>>
+  --
+  user_id : UUID <<FK>>
+  order_id : UUID <<FK>>
+  channel : enum
+  template_code : enum
+  recipient : varchar
+  subject : varchar
+  send_status : enum
+  attempt_count : int
+  last_error : text
+  sent_at : timestamp
+  * created_at : timestamp
+  * updated_at : timestamp
+}
+
+entity audit_logs {
+  * id : UUID <<PK>>
+  --
+  actor_user_id : UUID <<FK>>
+  * action : varchar
+  * entity_type : varchar
+  entity_id : UUID
+  before_state : json
+  after_state : json
+  * created_at : timestamp
+}
+
+users ||--o{ addresses : "1 : N\n(FR-005)"
+users ||--|| carts : "1 : 1"
+carts ||--o{ cart_items : "1 : N"
+cart_items }o--|| size_variants : "N : 1"
+
+brands ||--o{ products : "1 : N"
+products ||--o{ colorways : "1 : N\n(F10a)"
+colorways ||--o{ size_variants : "1 : N"
+colorways ||--o{ product_images : "1 : N"
+
+products ||--o{ authenticity_reviews : "1 : N"
+users ||--o{ authenticity_reviews : "1 : N"
+
+size_variants ||--o{ reservations : "1 : N"
+orders ||--o{ reservations : "1 : N"
+
+users ||--o{ orders : "1 : N"
+orders ||--o{ order_items : "1 : N"
+order_items }o--|| size_variants : "N : 1"
+
+orders ||--o{ payments : "1 : N"
+orders ||--|| shipments : "1 : 0..1"
+
+users ||--o{ notification_logs : "1 : N"
+orders ||--o{ notification_logs : "0 : N"
+users ||--o{ audit_logs : "0 : N"
+
+note as N1
+  **Logical names:** `reservations` ↔ **InventoryReservation**;
+  `payments` ↔ **PaymentTransaction** (SRS vocabulary).
+  **F10:** `size_variants.colorway_id` and `product_images.colorway_id`
+  replace legacy `product_id` FKs to `products`.
+end note
+
+@enduml

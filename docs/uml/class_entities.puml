@@ -1,0 +1,328 @@
+@startuml class_entities
+' Domain entity model (F10: Product 1—* Colorway 1—* SizeVariant; images on Colorway).
+' No BaseEntity — id / createdAt / updatedAt inlined per VaultKicks_UML_Models.md §1.1.
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+together {
+  class User
+  class Address
+}
+
+together {
+  class Product
+  class Brand
+  class Colorway
+}
+
+package "Identity & Access" {
+  class User {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String email
+    -String passwordHash
+    -UserRole role
+    -String firstName
+    -String lastName
+    -String phoneNumber
+    -boolean active
+    --
+    +register() void
+    +authenticate() SessionToken
+    +hasRole(UserRole r) boolean
+  }
+
+  class Address {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String label
+    -String recipientName
+    -String phoneNumber
+    -String streetAddress
+    -String barangay
+    -String city
+    -String province
+    -String zipCode
+    -boolean isDefault
+    --
+    +validate() boolean
+    +markDefault() void
+  }
+
+  class GuestSession {
+    --
+    +browseProducts() List<Product>
+    +viewProductDetail(UUID productId) Product
+    +searchAndFilter(SearchQuery q) List<Product>
+    +addToCart() void
+  }
+
+  note bottom of GuestSession
+    FR-020a: guest add-to-cart raises **AuthRequiredException**;
+    no Cart or reservation rows until authenticated.
+  end note
+}
+
+package "Catalog" {
+  class Brand {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String name
+  }
+
+  class Product {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -Brand brand
+    -String model
+    -String description
+    -ProductCondition condition
+    -VerificationStatus verificationStatus
+    -boolean active
+    --
+    +isPurchasable() boolean
+  }
+
+  class Colorway {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String sku
+    -String name
+    -BigDecimal basePrice
+    -boolean active
+    --
+    +getDisplayName() String
+  }
+
+  class ProductImage {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String imageUrl
+    -int sortOrder
+    --
+    +getDisplayUrl() String
+  }
+
+  class SizeVariant {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String sizeLabel
+    -int stockOnHand
+    -int committedQty
+    -BigDecimal priceOverride
+    -boolean active
+    --
+    +getEffectivePrice() BigDecimal
+    +hasAvailableStock(int qty) boolean
+  }
+
+  class AuthenticityReview {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -VerificationStatus decision
+    -String notes
+    -Instant reviewedAt
+    --
+    +recordDecision() void
+  }
+}
+
+package "Cart & Checkout" {
+  class Cart {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    --
+    +getOrCreateForUser(UUID userId) Cart
+    +clear() void
+  }
+
+  class CartItem {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -int quantity
+    --
+    +updateQuantity(int q) void
+    +lineSubtotal() BigDecimal
+  }
+
+  class InventoryReservation {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -int reservedQty
+    -ReservationStatus status
+    -Instant expiresAt
+    --
+    +isActive() boolean
+    +release() void
+    +markConsumed() void
+    +markExpired() void
+  }
+}
+
+package "Order & Fulfillment" {
+  class Order {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String orderNumber
+    -OrderStatus status
+    -BigDecimal subtotalAmount
+    -BigDecimal shippingFee
+    -BigDecimal discountAmount
+    -BigDecimal totalAmount
+    -PaymentStatus paymentStatus
+    --
+    +calculateTotals() void
+    +transitionTo(OrderStatus next) void
+    +canCancel() boolean
+  }
+
+  class OrderItem {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -int quantity
+    -BigDecimal unitPrice
+    -BigDecimal lineTotal
+    --
+    +immutableSnapshot() void
+  }
+
+  class Shipment {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String courierName
+    -String trackingNumber
+    -Instant shippedAt
+    -Instant deliveredAt
+    --
+    +recordDispatch() void
+  }
+}
+
+package "Payment" {
+  class PaymentTransaction {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String provider
+    -String mockReference
+    -PaymentTxnStatus status
+    -BigDecimal amount
+    -Instant requestedAt
+    -Instant resolvedAt
+    -String failureReason
+    --
+    +resolveTerminalStatus() void
+  }
+}
+
+package "Logs & Notifications" {
+  class NotificationLog {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -NotificationChannel channel
+    -TemplateCode templateCode
+    -String recipient
+    -String subject
+    -NotificationSendStatus sendStatus
+    -int attemptCount
+    -String lastError
+    -Instant sentAt
+    --
+    +enqueueRetry() void
+  }
+
+  class AuditLog {
+    -UUID id
+    -Instant createdAt
+    -Instant updatedAt
+    -String action
+    -String entityType
+    -UUID entityId
+    -JsonNode beforeState
+    -JsonNode afterState
+    --
+    +append() void
+  }
+}
+
+' --- Relationships (multiplicities + UML kinds) ---
+
+User "1" o-- "*" Address : owns
+User "1" *-- "1" Cart : owns
+Cart "1" *-- "*" CartItem : contains
+CartItem "*" --> "1" SizeVariant : references
+
+Product "*" --> "1" Brand : sold under
+Product "1" *-- "*" Colorway : configures
+Colorway "1" *-- "*" SizeVariant : offers
+Colorway "1" *-- "*" ProductImage : gallery
+
+Product "1" *-- "*" AuthenticityReview : verification history
+User "1" --> "*" AuthenticityReview : reviews
+
+User "1" o-- "*" Order : places
+Order "*" --> "1" Address : shipsTo
+Order "1" *-- "*" OrderItem : contains
+OrderItem "*" --> "1" SizeVariant : priced snapshot
+
+Order "1" *-- "0..1" Shipment : fulfillment
+Order "1" o-- "*" PaymentTransaction : logs
+
+SizeVariant "1" <-- "*" InventoryReservation : locks stock
+User "1" o-- "*" InventoryReservation : initiates
+Order "1" o-- "0..*" InventoryReservation : optionalLink
+
+User "1" o-- "*" NotificationLog : receives
+Order "1" o-- "*" NotificationLog : relates
+User "1" o-- "*" AuditLog : actor
+
+GuestSession ..> Product : browses
+GuestSession ..> Colorway : views offer
+GuestSession ..> SizeVariant : views stock
+GuestSession ..> Cart : blocked — auth required\n(FR-020a)
+
+note right of Product
+  F10: SKU, sellable price, and per-colorway
+  imagery live on **Colorway**, not Product.
+  FR-011 / FR-013: detail + discovery use
+  brand (via Brand), model, colorway **name**, variants.
+end note
+
+' vertical stacking hints (package names must match declarations)
+"Identity & Access" -[hidden]down- "Catalog"
+"Catalog" -[hidden]down- "Cart & Checkout"
+"Cart & Checkout" -[hidden]down- "Order & Fulfillment"
+"Order & Fulfillment" -[hidden]down- Payment
+Payment -[hidden]down- "Logs & Notifications"
+
+@enduml

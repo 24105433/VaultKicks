@@ -1,0 +1,63 @@
+@startuml dfd_l2_checkout
+' DFD Level 2 — decomposition of **3.0 Reservation / Checkout** (FR-020–025, BR-01–03, IC-01–02).
+' Notation: component diagram (see **dfd_l0_context.puml**).
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+skinparam component {
+BackgroundColor #E8F4FC
+BorderColor #2C3E50
+}
+
+rectangle "Customer\n<<external>>" as CI
+
+component "Reservation TTL\nconfiguration\n(e.g. 10 min)" as CFG <<policy>>
+
+component "3.1 Manage cart\nFR-020" as P3a <<process>>
+component "3.2 Compute totals\nFR-021" as P3b <<process>>
+component "3.3 Atomic stock check\n& place lock\nFR-022 FR-024" as P3c <<process>>
+component "3.4 Set expiry &\nlink order context\nFR-023" as P3d <<process>>
+component "3.5 Release on cancel /\nfail / timeout\nFR-025" as P3e <<process>>
+
+database "carts /\ncart_items" as Dcart
+database "size_variants\n(F10: via colorway)" as Dvar
+database "inventory_reservations" as Dres
+database "orders" as Dord
+
+component "Scheduler /\nexpiry job" as SCH <<process>>
+
+CI --> P3a
+P3a <--> Dcart
+P3a --> P3b
+P3b --> P3c
+P3c <--> Dvar
+P3c <--> Dres
+P3c --> P3d
+P3d <--> Dres
+P3d <--> Dord
+CFG --> P3d
+P3e <--> Dres
+P3e <--> Dvar
+P3e <--> Dord
+SCH --> Dres : expire ACTIVE → EXPIRED\n(FR-023)
+SCH --> P3e
+
+note bottom of P3c
+  **IC-01:** single transactional boundary when placing locks.
+end note
+
+@enduml

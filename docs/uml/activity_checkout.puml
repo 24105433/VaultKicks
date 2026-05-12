@@ -1,0 +1,101 @@
+@startuml activity_checkout
+' UC-03 checkout: FR-020a auth gate at cart, reservation (FR-022–024), mock payment (FR-032),
+' parallel post-success work (FR-065 / BR-06). Swimlanes = responsibility boundaries.
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+start
+
+|Customer|
+:Guest or customer clicks **Add to cart**;
+if (User authenticated?) then (yes)
+else (no)
+  :Show registration / login prompt modal;
+  note right
+    **FR-020a** — no cart row and no reservation
+    is created for an unauthenticated session.
+  end note
+  if (User dismisses prompt?) then (yes)
+    stop
+  else (registers or logs in)
+    |System / Backend|
+    :Authenticate and bind session to **User**;
+  endif
+endif
+
+|Customer|
+:Proceed to checkout;
+
+|System / Backend|
+:Validate cart lines and product eligibility;
+note right: FR-020, BR-01
+
+if (All lines have sufficient available stock?) then (yes)
+else (no)
+  |Customer|
+  :Block checkout with message;
+  stop
+endif
+
+|System / Backend|
+:Transactional: atomic stock check +\ncreate **ACTIVE** reservations + TTL;
+note right: FR-022, FR-024, IC-01
+
+if (Reservation committed?) then (yes)
+else (no)
+  |Customer|
+  :Block checkout with message;
+  stop
+endif
+
+:Create **Order** + line items;\nstatus **PENDING_PAYMENT**;
+note right: FR-032
+
+|Mock Payment Service|
+:Initiate mock payment;\nstatus **PENDING**;
+
+|System / Backend|
+if (Mock payment outcome?) then (SUCCESS)
+  :Finalize stock deduction;\nset order **PAID** / payment **SUCCESS**;
+  note right: BR-04, IC-04
+  fork
+    :Persist order confirmation / receipt;
+  fork again
+    :Append **AuditLog** entry;
+  fork again
+    :Queue order confirmation email (async);
+    note right: FR-065 / BR-06
+  end fork
+  |Customer|
+  stop
+elseif (FAILED) then
+  :Release reservations (**RELEASED**);
+  note right: FR-025
+  :Mark order unconfirmed / cancelled;
+  |Customer|
+  stop
+else (PENDING then timeout)
+  :Reservation TTL expires;
+  note right: FR-023, IC-02
+  :Release reservations (**EXPIRED** / **RELEASED**);
+  :Auto-cancel order (UC-03 A3);
+  |Customer|
+  stop
+endif
+
+@enduml

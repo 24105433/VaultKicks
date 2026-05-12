@@ -1,0 +1,66 @@
+@startuml architecture_3tier
+' Three-tier deployment view: React SPA, Spring Boot application services, PostgreSQL persistence.
+' External: Mock Payment Service, SMTP / email provider.
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+package "Presentation tier" <<Rectangle>> #E8F8E8 {
+  component "React SPA\n(customer + admin UI)" as WEB
+  note right of WEB
+    **FR-001–006** identity UX
+    **FR-010–016** catalog & discovery (**FR-016** shared layout / logo)
+    **FR-020–025** cart & checkout UX
+    **FR-040–044** order history & status
+    **NFR-USE-*** usability / responsiveness
+  end note
+}
+
+package "Application tier" <<Rectangle>> #E8F4FC {
+  component "Spring Boot\nControllers + MVC + Security" as CTRL
+  component "Domain services\n(Identity, Catalog, Checkout,\nReservation, Order, Admin)" as SVC
+  CTRL --> SVC : in-process calls
+  note bottom of SVC
+    **FR-020–025, FR-030–034** checkout & mock payment orchestration
+    **BR-01–06, IC-01–05** enforced in services / transactions
+    **NFR-DAT-001, NFR-PER-003** transactional integrity & latency budgets
+  end note
+}
+
+package "Data tier" <<Rectangle>> #FFF5E6 {
+  database "PostgreSQL\n(relational schema)" as PG
+  note right of PG
+    **NFR-DAT-*** persistence, backups, indexing (see Data Dictionary)
+    Holds **F10** `colorways` + revised FK graph
+  end note
+}
+
+cloud "Mock Payment Service\n<<external>>" as PAY
+cloud "SMTP / Email provider\n<<external>>" as MAIL
+
+WEB <--> CTRL : HTTPS / JSON\n(FR-API surface)
+
+SVC <--> PG : JDBC / JPA
+
+SVC <--> PAY : initiate / poll / callback\n(FR-030–032, NFR-MNT-002)
+
+SVC --> MAIL : async outbound mail\n(FR-060–065, BR-06)
+
+"Presentation tier" -[hidden]down- "Application tier"
+"Application tier" -[hidden]down- "Data tier"
+
+@enduml

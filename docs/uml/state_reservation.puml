@@ -1,0 +1,33 @@
+@startuml state_reservation
+' InventoryReservation / stock lock lifecycle (FR-022–025, IC-01–IC-02).
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+[*] --> ACTIVE : Checkout reserves stock\n(FR-022)
+
+ACTIVE --> CONSUMED : Payment **SUCCESS**;\nstock committed
+
+ACTIVE --> RELEASED : Cancel / payment **FAILED** /\nmanual release\n(FR-025)
+
+ACTIVE --> EXPIRED : now() > **expires_at**\n(IC-02, FR-023)
+
+CONSUMED --> [*]
+RELEASED --> [*]
+EXPIRED --> [*]
+
+@enduml

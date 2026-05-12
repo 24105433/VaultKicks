@@ -1,0 +1,96 @@
+@startuml class_services
+' Application / service layer and payment abstraction (see **class_entities.puml** for domain classes).
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+package "Checkout & Orders" {
+  class CheckoutService {
+    -ReservationService reservationService
+    -PaymentProvider paymentProvider
+    -OrderService orderService
+    --
+    +checkout(UUID userId, CheckoutCommand cmd) CheckoutResult
+  }
+
+  class OrderService {
+    --
+    +createPendingOrder(UUID userId, CheckoutCommand cmd) Order
+    +confirmPaidAndFulfill(UUID orderId) void
+    +cancelOrFail(UUID orderId) void
+  }
+
+  class ReservationService {
+    -InventoryReservationRepository resRepo
+    -SizeVariantRepository variantRepo
+    --
+    +reserveStock(UUID userId, List lines, Duration ttl) ReservationBatch
+    +releaseReservation(UUID reservationId) void
+    +expireDueReservations() int
+  }
+}
+
+package "Catalog & Verification" {
+  class AuthenticityService {
+    -ProductRepository productRepository
+    -AuditService auditService
+    --
+    +verifyAuthenticity(UUID productId, UUID adminId, VerificationStatus d) void
+  }
+
+  class ProductVerificationFacade {
+    --
+    +verifyAuthenticity(UUID productId, UUID adminId, VerificationStatus d) void
+  }
+
+  class Product <<domain>> {
+    .. see **class_entities.puml** ..
+  }
+}
+
+package "Payment" {
+  class PaymentProvider <<interface>> {
+    +processMockPayment(PaymentRequest req) PaymentResult
+    +supportsProvider(String id) boolean
+  }
+
+  class MockPaymentProvider {
+    -String defaultProviderId
+    --
+    +processMockPayment(PaymentRequest req) PaymentResult
+    +forceOutcomeForDemo(UUID orderId, PaymentTxnStatus s) void
+  }
+}
+
+CheckoutService --> OrderService : uses
+CheckoutService --> ReservationService : uses
+CheckoutService ..> PaymentProvider : uses
+
+MockPaymentProvider ..|> PaymentProvider
+
+ProductVerificationFacade --> AuthenticityService : delegates
+AuthenticityService --> Product : updates
+
+note bottom of PaymentProvider
+  FR-030–034, NFR-MNT-002: provider abstraction;
+  **MockPaymentProvider** is the default implementation.
+end note
+
+"Checkout & Orders" -[hidden]down- "Catalog & Verification"
+"Catalog & Verification" -[hidden]down- Payment
+
+@enduml

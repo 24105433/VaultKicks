@@ -1,0 +1,42 @@
+@startuml state_order
+' Order aggregate lifecycle (FR-041, FR-042, FR-043, BR-05, IC-05).
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+BackgroundColor #FAFAFA
+BorderColor #2C3E50
+ArrowColor #2C3E50
+AttributeFontSize 10
+}
+skinparam note {
+BackgroundColor #FFF9E6
+BorderColor #B8860B
+}
+
+[*] --> PENDING_PAYMENT : Create order after reservation\n(FR-022 / FR-032)
+
+PENDING_PAYMENT --> PAID : Mock payment **SUCCESS**\n(BR-04, IC-04)
+
+PENDING_PAYMENT --> CANCELLED : User cancel /\npayment **FAILED** / timeout /\nreservation release\n(FR-025, UC-03)
+
+PAID --> PACKED : Admin fulfillment\n(FR-043)
+
+PACKED --> SHIPPED : Dispatch\n(FR-043)
+
+SHIPPED --> DELIVERED : Confirm delivery\n(FR-043)
+
+PAID --> CANCELLED : Customer cancel **before ship**\n(FR-042, BR-05, IC-05)
+
+PACKED --> CANCELLED : Cancel **before ship**\n(BR-05, IC-05)
+
+note right of SHIPPED
+  **SHIPPED** and **DELIVERED** do **not**
+  transition to **CANCELLED** in this baseline model.
+end note
+
+@enduml
