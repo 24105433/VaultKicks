@@ -563,17 +563,17 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/brands" -WebSession $ses
 JSON body returns `401 INVALID\_CREDENTIALS` even with correct credentials — see section 1.8.
 
 
-## F10b — deferred verification (added 2026-05-11)
+## F10b — deferred verification (added 2026-05-11, verified 2026-05-12)
 
-Two manual UI flows were not exercised before F10b ship. Backend service-layer
-unit tests cover the logic; the gap is the admin UI wiring.
+Two manual UI flows deferred from F10b ship. Verified post-F10c.
 
-1. **Deactivate non-last colorway** — toggle Chicago inactive while Bred is
-   active. Expected: succeeds, Bred becomes the primary colorway returned by
-   the customer-facing flat fields.
-2. **Deactivate last active colorway** — toggle the only remaining active
-   colorway inactive. Expected: 422 with code `CANNOT_DEACTIVATE_LAST_COLORWAY`,
-   admin UI surfaces the error inline.
+1. **Deactivate non-last colorway** ✅ verified
+   Toggling Chicago inactive while Bred is active succeeds. Customer
+   product detail page correctly hides the colorway picker afterward
+   (single active colorway).
+2. **Deactivate last active colorway** ✅ verified
+   Toggling the only remaining active colorway inactive is rejected by
+   the backend with `CANNOT_DEACTIVATE_LAST_COLORWAY`, admin UI surfaces
+   the error inline, target colorway remains active.
 
-Verify both before defense. If either fails, file as a bug and patch before
-F10c ships (F10c assumes at least one active colorway always exists per product).
+No bugs found. Both flows behave per F10b spec.
