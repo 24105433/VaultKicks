@@ -49,9 +49,9 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div className="flex justify-center lg:justify-start">
             <img
-              src="/VaultKicks.png"
-              alt="VaultKicks"
-              className="w-full max-w-[280px] lg:max-w-[400px] h-auto"
+              src="/vk.jpg"
+              alt="Vault Kicks"
+              className="w-full max-w-[280px] lg:max-w-[400px] h-auto object-contain"
             />
           </div>
           <div>
