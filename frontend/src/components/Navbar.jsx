@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
+import AppBrandLink from './AppBrandLink.jsx';
 
 export default function Navbar() {
   const status = useAuthStore((s) => s.status);
@@ -16,9 +17,7 @@ export default function Navbar() {
     <header className="border-b border-cream-border bg-white sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex items-center gap-8">
-          <Link to="/" className="text-xl font-bold tracking-tight text-ink">
-            VaultKicks
-          </Link>
+          <AppBrandLink variant="customer" />
           <nav className="hidden md:flex items-center gap-6">
             <NavLink to="/" end className={navLinkClass}>
               Home

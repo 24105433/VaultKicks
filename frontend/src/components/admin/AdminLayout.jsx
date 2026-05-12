@@ -1,4 +1,5 @@
 import { NavLink, Outlet, Link } from 'react-router-dom';
+import AppBrandLink from '../AppBrandLink.jsx';
 
 export default function AdminLayout() {
   const sidebarLinkClass = ({ isActive }) =>
@@ -9,8 +10,14 @@ export default function AdminLayout() {
     }`;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[14rem_1fr] gap-8">
-      <aside className="lg:sticky lg:top-24 h-fit">
+    <div className="min-h-screen bg-cream text-ink flex flex-col">
+      <header className="border-b border-cream-border bg-white sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center">
+          <AppBrandLink variant="admin" />
+        </div>
+      </header>
+      <div className="flex-1 max-w-7xl mx-auto w-full px-4 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-[14rem_1fr] gap-8">
+      <aside className="lg:sticky lg:top-20 h-fit">
         <div className="bg-white border border-cream-border rounded-lg p-4">
           <p className="text-xs uppercase tracking-wider text-ink-faint mb-3 px-3">Admin</p>
           <nav className="space-y-1">
@@ -31,6 +38,7 @@ export default function AdminLayout() {
       <main className="min-w-0">
         <Outlet />
       </main>
+      </div>
     </div>
   );
 }
