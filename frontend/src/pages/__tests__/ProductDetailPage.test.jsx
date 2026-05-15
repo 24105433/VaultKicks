@@ -10,21 +10,15 @@ vi.mock('../../api/catalog.js', () => ({
   getProduct: vi.fn(),
 }));
 
+const authStoreState = { status: 'unauthenticated' };
 vi.mock('../../stores/authStore.js', () => ({
-  useAuthStore: vi.fn((selector) =>
-    selector({
-      status: 'unauthenticated',
-    })
-  ),
+  useAuthStore: vi.fn((selector) => selector(authStoreState)),
 }));
 
+const mockAdd = vi.fn();
+const cartStoreState = { loading: false, add: mockAdd };
 vi.mock('../../stores/cartStore.js', () => ({
-  useCartStore: vi.fn((selector) =>
-    selector({
-      loading: false,
-      add: vi.fn(),
-    })
-  ),
+  useCartStore: vi.fn((selector) => selector(cartStoreState)),
 }));
 
 const PRODUCT_ID = 'aaaaaaaa-bbbb-4ccc-dddd-eeeeeeeeeeee';
@@ -94,11 +88,32 @@ function buildSingleColorwayProduct() {
   };
 }
 
+function buildCartAddResponse(sizeVariantId) {
+  return {
+    id: 'cart-1',
+    items: [
+      {
+        id: 'line-1',
+        sizeVariantId,
+        quantity: 1,
+        lineTotal: 10500,
+        productBrand: 'Nike',
+        productModel: 'Air Jordan 1 Retro High OG',
+        productColorway: 'Chicago',
+        sizeLabel: '9',
+      },
+    ],
+    totalItemCount: 1,
+    totalPrice: 10500,
+  };
+}
+
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="/checkout" element={<div data-testid="checkout-stub">Checkout</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -107,6 +122,9 @@ function renderAt(path) {
 describe('ProductDetailPage colorways', () => {
   beforeEach(() => {
     vi.mocked(getProduct).mockReset();
+    authStoreState.status = 'unauthenticated';
+    cartStoreState.loading = false;
+    mockAdd.mockReset();
   });
 
   it('renders the colorway picker when a product has 2+ active colorways', async () => {
@@ -163,5 +181,65 @@ describe('ProductDetailPage colorways', () => {
     await waitFor(() => {
       expect(screen.getByTestId('product-detail-sku')).toHaveTextContent('NK-AJ1-CHI');
     });
+  });
+});
+
+describe('ProductDetailPage add to cart and Buy Now (F12.1)', () => {
+  beforeEach(() => {
+    vi.mocked(getProduct).mockReset();
+    authStoreState.status = 'authenticated';
+    cartStoreState.loading = false;
+    mockAdd.mockReset();
+    mockAdd.mockResolvedValue(buildCartAddResponse(VARIANT_CHI_9));
+  });
+
+  it('renders both Add to Cart and Buy Now when in stock', async () => {
+    vi.mocked(getProduct).mockResolvedValue(buildSingleColorwayProduct());
+    renderAt(`/products/${PRODUCT_ID}`);
+    await screen.findByTestId('product-detail-sku');
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buy Now' })).toBeInTheDocument();
+  });
+
+  it('disables both buttons when no size is selected', async () => {
+    vi.mocked(getProduct).mockResolvedValue(buildSingleColorwayProduct());
+    renderAt(`/products/${PRODUCT_ID}`);
+    await screen.findByTestId('product-detail-sku');
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Buy Now' })).toBeDisabled();
+  });
+
+  it('Add to Cart calls add API, shows banner, and does not navigate to checkout', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getProduct).mockResolvedValue(buildSingleColorwayProduct());
+    renderAt(`/products/${PRODUCT_ID}`);
+    await screen.findByTestId('product-detail-sku');
+
+    await user.click(screen.getByRole('button', { name: '9' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Cart' }));
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(VARIANT_CHI_9, 1);
+    });
+    expect(await screen.findByTestId('added-to-cart-banner')).toBeInTheDocument();
+    expect(screen.getByText('Added to cart')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View cart' })).toHaveAttribute('href', '/cart');
+    expect(screen.queryByTestId('checkout-stub')).not.toBeInTheDocument();
+  });
+
+  it('Buy Now calls add API and navigates to checkout', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getProduct).mockResolvedValue(buildSingleColorwayProduct());
+    renderAt(`/products/${PRODUCT_ID}`);
+    await screen.findByTestId('product-detail-sku');
+
+    await user.click(screen.getByRole('button', { name: '9' }));
+    await user.click(screen.getByRole('button', { name: 'Buy Now' }));
+
+    await waitFor(() => {
+      expect(mockAdd).toHaveBeenCalledWith(VARIANT_CHI_9, 1);
+    });
+    expect(await screen.findByTestId('checkout-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('added-to-cart-banner')).not.toBeInTheDocument();
   });
 });

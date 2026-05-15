@@ -4,7 +4,6 @@ import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
 import * as addressesApi from '../api/addresses.js';
 import { initiateCheckout } from '../api/checkout.js';
-import { ensureCheckoutKey, setOrderId } from '../utils/idempotency.js';
 import { formatPeso } from '../utils/formatters.js';
 import AddressSelectorModal from '../components/checkout/AddressSelectorModal.jsx';
 
@@ -34,10 +33,6 @@ export default function CheckoutReviewPage() {
       navigate('/cart', { replace: true });
     }
   }, [cartLoaded, items.length, navigate]);
-
-  useEffect(() => {
-    ensureCheckoutKey();
-  }, []);
 
   useEffect(() => {
     if (authStatus !== 'authenticated') return;
@@ -75,10 +70,8 @@ export default function CheckoutReviewPage() {
     setPaying(true);
     setStockProblems({});
     setGenericError(null);
-    const key = ensureCheckoutKey();
     try {
-      const response = await initiateCheckout(key, selectedAddress.id);
-      setOrderId(response.orderId);
+      const response = await initiateCheckout({ addressId: selectedAddress.id });
       navigate(`/checkout/payment/${response.orderId}`);
     } catch (e) {
       const problems = e.raw?.problems;

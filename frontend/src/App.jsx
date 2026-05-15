@@ -9,7 +9,6 @@ import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CartPage from './pages/CartPage.jsx';
-import CartAddedPage from './pages/CartAddedPage.jsx';
 import CheckoutReviewPage from './pages/CheckoutReviewPage.jsx';
 import CheckoutPaymentPage from './pages/CheckoutPaymentPage.jsx';
 import CheckoutSuccessPage from './pages/CheckoutSuccessPage.jsx';
@@ -18,6 +17,8 @@ import CheckoutExpiredPage from './pages/CheckoutExpiredPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import CheckoutPage from './pages/CheckoutPage.jsx';
+import RequireAuth from './routes/RequireAuth.jsx';
 import RequireRole from './routes/RequireRole.jsx';
 import AdminLayout from './components/admin/AdminLayout.jsx';
 import AdminProductsPage from './pages/admin/AdminProductsPage.jsx';
@@ -74,8 +75,15 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route
+            path="/checkout"
+            element={
+              <RequireAuth>
+                <CheckoutPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/cart/added/:itemId" element={<CartAddedPage />} />
           <Route path="/checkout/review" element={<CheckoutReviewPage />} />
           <Route path="/checkout/payment/:orderId" element={<CheckoutPaymentPage />} />
           <Route path="/checkout/success/:orderId" element={<CheckoutSuccessPage />} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
 import { getOrder } from '../api/orders.js';
@@ -12,6 +12,7 @@ const RESERVATION_TTL_MINUTES = 15;
 export default function OrderDetailPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const authStatus = useAuthStore((s) => s.status);
   const loadCart = useCartStore((s) => s.load);
 
@@ -20,6 +21,9 @@ export default function OrderDetailPage() {
   const [error, setError] = useState(null);
   const [buyAgainItemId, setBuyAgainItemId] = useState(null);
   const [buyAgainMessages, setBuyAgainMessages] = useState({});
+  const [dismissedPlacedBanner, setDismissedPlacedBanner] = useState(false);
+
+  const placedFromQuery = searchParams.get('placed') === 'true';
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
@@ -104,12 +108,37 @@ export default function OrderDetailPage() {
 
   const successfulPayment = order.payments?.find((p) => p.status === 'SUCCEEDED');
   const failedPayment = order.payments?.find((p) => p.status === 'FAILED');
+  const showPlacedBanner = placedFromQuery && !dismissedPlacedBanner && order?.status === 'PAID';
+
+  const dismissPlacedBanner = () => {
+    setDismissedPlacedBanner(true);
+    navigate(`/orders/${orderId}`, { replace: true });
+  };
 
   return (
     <div className="max-w-3xl mx-auto">
       <Link to="/orders" className="text-sm text-ink-soft hover:text-ink mb-4 inline-block">
         ← Back to orders
       </Link>
+
+      {showPlacedBanner && (
+        <div className="mb-6 rounded-lg border border-success/30 bg-success-soft px-4 py-3 flex items-start justify-between gap-3">
+          <p className="text-sm text-success flex-1">
+            ✓ Order placed! Confirmation #
+            {order.id.slice(0, 8)}
+          </p>
+          <button
+            type="button"
+            onClick={dismissPlacedBanner}
+            className="text-success hover:text-success/80 p-1 rounded flex-shrink-0"
+            aria-label="Dismiss"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+              <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
@@ -234,6 +263,7 @@ export default function OrderDetailPage() {
         <h2 className="font-semibold mb-3 text-ink">Payment</h2>
         {successfulPayment ? (
           <>
+            <p className="text-sm text-ink font-medium mb-1">Payment status: SUCCEEDED</p>
             <p className="text-sm text-ink">
               Mock transaction:{' '}
               <span className="font-mono text-xs text-ink-soft">

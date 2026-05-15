@@ -27,9 +27,17 @@ export default function ProductDetailPage() {
   const [selectedColorwayId, setSelectedColorwayId] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
-  const [adding, setAdding] = useState(false);
+  /** null | 'cart' while add-to-cart request in flight; 'buy' while buy-now request in flight */
+  const [pendingAction, setPendingAction] = useState(null);
+  const [addedToCartBanner, setAddedToCartBanner] = useState(false);
   const [addError, setAddError] = useState(null);
   const [showSizeChart, setShowSizeChart] = useState(false);
+
+  useEffect(() => {
+    if (!addedToCartBanner) return;
+    const t = setTimeout(() => setAddedToCartBanner(false), 3000);
+    return () => clearTimeout(t);
+  }, [addedToCartBanner]);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,26 +90,36 @@ export default function ProductDetailPage() {
     setAddError(null);
   };
 
-  const handleAddToCart = async () => {
-    if (!selectedVariantId) return;
+  const runAddForUser = async (mode) => {
+    if (!selectedVariantId || pendingAction) return;
 
     if (authStatus !== 'authenticated') {
       navigate('/login', { state: { from: location } });
       return;
     }
 
-    setAdding(true);
+    setPendingAction(mode);
     setAddError(null);
     try {
-      const response = await addToCart(selectedVariantId, 1);
-      const addedItem = response.items.find((it) => it.sizeVariantId === selectedVariantId);
-      navigate(`/cart/added/${addedItem.id}`, {
-        state: { item: addedItem, totalPrice: response.totalPrice },
-      });
+      await addToCart(selectedVariantId, 1);
+      if (mode === 'cart') {
+        setAddedToCartBanner(true);
+      } else {
+        navigate('/checkout');
+      }
     } catch (e) {
       setAddError(e.message || 'Failed to add to cart');
-      setAdding(false);
+    } finally {
+      setPendingAction(null);
     }
+  };
+
+  const handleAddToCart = () => {
+    void runAddForUser('cart');
+  };
+
+  const handleBuyNow = () => {
+    void runAddForUser('buy');
   };
 
   if (loading) return <ProductDetailSkeleton />;
@@ -151,20 +169,26 @@ export default function ProductDetailPage() {
   const displayPrice = selectedVariant?.effectivePrice ?? selectedColorway.basePrice;
 
   const hasAnyStock = sortedVariants.some((v) => (v.availableStock ?? 0) > 0);
-  let buttonLabel = 'Add to cart';
-  let buttonDisabled = false;
+
+  let addLabel = 'Add to Cart';
+  let buyLabel = 'Buy Now';
   let buttonReason = null;
+
   if (!hasAnyStock) {
-    buttonLabel = 'Out of stock';
-    buttonDisabled = true;
-  } else if (!selectedVariantId) {
-    buttonDisabled = true;
+    addLabel = 'Out of stock';
+    buyLabel = 'Out of stock';
+  } else if (pendingAction === 'cart') {
+    addLabel = 'Adding…';
+  } else if (pendingAction === 'buy') {
+    buyLabel = 'Adding…';
+  }
+
+  const stockOrWait =
+    !hasAnyStock || !selectedVariantId || cartLoading || pendingAction !== null;
+  const actionsDisabled = stockOrWait;
+
+  if (hasAnyStock && !selectedVariantId && !cartLoading && pendingAction === null) {
     buttonReason = 'Select a size first';
-  } else if (adding) {
-    buttonLabel = 'Adding…';
-    buttonDisabled = true;
-  } else if (cartLoading) {
-    buttonDisabled = true;
   }
 
   return (
@@ -282,14 +306,37 @@ export default function ProductDetailPage() {
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={buttonDisabled}
-            className="btn-primary w-full"
-          >
-            {buttonLabel}
-          </button>
+          {addedToCartBanner && (
+            <div
+              role="status"
+              data-testid="added-to-cart-banner"
+              className="flex flex-wrap items-center gap-2 text-sm bg-teal-soft border border-teal/30 text-teal-dark rounded-md px-4 py-3 mb-4"
+            >
+              <span className="font-medium">Added to cart</span>
+              <Link to="/cart" className="font-semibold text-teal underline hover:text-teal-dark">
+                View cart
+              </Link>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 w-full">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={actionsDisabled}
+              className="btn-secondary w-full min-h-[2.75rem]"
+            >
+              {addLabel}
+            </button>
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={actionsDisabled}
+              className="btn-primary w-full min-h-[2.75rem]"
+            >
+              {buyLabel}
+            </button>
+          </div>
           {buttonReason && (
             <p className="text-xs text-ink-soft mt-2 text-center">{buttonReason}</p>
           )}

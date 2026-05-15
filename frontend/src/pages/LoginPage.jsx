@@ -1,19 +1,23 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 
 export default function LoginPage() {
   const login = useAuthStore((s) => s.login);
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  // Where to redirect after successful login.
-  const from = location.state?.from?.pathname || '/';
+  // Where to redirect after successful login (query `redirect` wins over router state).
+  const redirectQuery = searchParams.get('redirect');
+  const fromState = location.state?.from?.pathname;
+  const redirectTarget =
+    redirectQuery && redirectQuery.startsWith('/') ? redirectQuery : (fromState || '/');
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -21,7 +25,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      navigate(from, { replace: true });
+      navigate(redirectTarget, { replace: true });
     } catch (e) {
       setError(e.message || 'Login failed');
       setSubmitting(false);

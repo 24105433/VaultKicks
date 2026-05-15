@@ -1,0 +1,227 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import CheckoutPage from '../CheckoutPage.jsx';
+import * as addressesApi from '../../api/addresses.js';
+import * as checkoutApi from '../../api/checkout.js';
+import { ApiError } from '../../api/client.js';
+
+const navigate = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => navigate,
+  };
+});
+
+const cartMock = {
+  loaded: true,
+  loading: false,
+  items: [],
+  totalItemCount: 0,
+  totalPrice: 0,
+  load: vi.fn().mockResolvedValue({}),
+};
+
+const authMock = { status: 'authenticated' };
+
+vi.mock('../../stores/authStore.js', () => ({
+  useAuthStore: (sel) => sel(authMock),
+}));
+
+vi.mock('../../stores/cartStore.js', () => ({
+  useCartStore: (sel) => sel(cartMock),
+}));
+
+vi.mock('../../api/addresses.js', () => ({
+  listAddresses: vi.fn(),
+}));
+
+vi.mock('../../api/checkout.js', () => ({
+  initiateCheckout: vi.fn(),
+  payOrder: vi.fn(),
+}));
+
+vi.mock('../../api/orders.js', () => ({
+  getOrder: vi.fn(),
+}));
+
+const ORDER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+function renderCheckout() {
+  return render(
+    <MemoryRouter initialEntries={['/checkout']}>
+      <Routes>
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/orders/:orderId" element={<div>Order page</div>} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+describe('CheckoutPage (F12)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.status = 'authenticated';
+    cartMock.loaded = true;
+    cartMock.loading = false;
+    cartMock.items = [
+      {
+        id: 'line-1',
+        productId: 'p1',
+        productBrand: 'Nike',
+        productModel: 'Air Jordan 1',
+        productColorway: 'Chicago',
+        sizeLabel: '9',
+        quantity: 1,
+        unitPrice: 10500,
+        lineTotal: 10500,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalItemCount = 1;
+    cartMock.totalPrice = 10500;
+  });
+
+  it('renders order summary from cart items', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    renderCheckout();
+    expect(await screen.findByText('Air Jordan 1')).toBeInTheDocument();
+    expect(screen.getByText(/Chicago/)).toBeInTheDocument();
+  });
+
+  it('pre-selects default address when user has two addresses', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-a',
+        recipientName: 'Second',
+        phone: '2',
+        addressLine1: '2 St',
+        addressLine2: null,
+        city: 'MNL',
+        province: 'NCR',
+        zipCode: '1000',
+        country: 'PH',
+        isDefault: false,
+      },
+      {
+        id: 'addr-b',
+        recipientName: 'Default Person',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    renderCheckout();
+    await screen.findByText('Default Person');
+    expect(screen.getByRole('radio', { name: /Default Person/i })).toBeChecked();
+  });
+
+  it('shows add-address message and hides Place Order when user has no addresses', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([]);
+    renderCheckout();
+    expect(await screen.findByText(/Add a shipping address before checking out/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /place order/i })).not.toBeInTheDocument();
+  });
+
+  it('navigates to order detail with ?placed=true after successful initiate and pay', async () => {
+    const user = userEvent.setup();
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    vi.mocked(checkoutApi.initiateCheckout).mockResolvedValue({
+      orderId: ORDER_ID,
+      status: 'PENDING_PAYMENT',
+      totalAmount: 10500,
+      reservationExpiresAt: '2026-01-01T12:00:00',
+      idempotencyKey: 'ik',
+    });
+    vi.mocked(checkoutApi.payOrder).mockResolvedValue({
+      orderId: ORDER_ID,
+      orderStatus: 'PAID',
+      paymentStatus: 'SUCCEEDED',
+      mockTransactionId: 'tx-1',
+      errorCode: null,
+      amount: 10500,
+      paidAt: '2026-01-01T12:01:00',
+    });
+    renderCheckout();
+    await screen.findByRole('button', { name: /place order/i });
+    await user.click(screen.getByRole('button', { name: /place order/i }));
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith(`/orders/${ORDER_ID}?placed=true`, { replace: false });
+    });
+    expect(checkoutApi.initiateCheckout).toHaveBeenCalledWith({ addressId: 'addr-1' });
+    expect(checkoutApi.payOrder).toHaveBeenCalledWith(ORDER_ID);
+  });
+
+  it('shows stock banner on 409 INSUFFICIENT_STOCK and does not navigate away', async () => {
+    const user = userEvent.setup();
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    vi.mocked(checkoutApi.initiateCheckout).mockRejectedValue(
+      new ApiError({
+        status: 409,
+        errorCode: 'INSUFFICIENT_STOCK',
+        message: 'Insufficient stock',
+        raw: { problems: [], path: '/api/checkout/initiate' },
+      }),
+    );
+    renderCheckout();
+    await screen.findByRole('button', { name: /place order/i });
+    await user.click(screen.getByRole('button', { name: /place order/i }));
+    expect(
+      await screen.findByText(/One or more items are no longer in stock/i),
+    ).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalledWith(
+      expect.stringMatching(/\/orders\/.+\?placed=true/),
+      expect.anything(),
+    );
+  });
+});

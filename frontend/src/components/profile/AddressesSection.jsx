@@ -87,7 +87,7 @@ export default function AddressesSection() {
   };
 
   return (
-    <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
+    <section id="saved-addresses" className="bg-white border border-cream-border rounded-lg p-6 mb-6">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-semibold text-lg text-ink">Saved addresses</h2>
         {addresses.length > 0 && (

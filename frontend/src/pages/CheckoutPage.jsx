@@ -1,0 +1,371 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../stores/authStore.js';
+import { useCartStore } from '../stores/cartStore.js';
+import { listAddresses } from '../api/addresses.js';
+import { initiateCheckout, payOrder } from '../api/checkout.js';
+import { getOrder } from '../api/orders.js';
+import { formatPeso } from '../utils/formatters.js';
+
+function CheckoutErrorBanner({ message, onDismiss }) {
+  return (
+    <div className="mb-6 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 flex items-start justify-between gap-3">
+      <div className="text-sm text-danger flex-1 min-w-0">{message}</div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="text-danger hover:text-danger/80 p-1 rounded flex-shrink-0"
+        aria-label="Dismiss"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+          <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+export default function CheckoutPage() {
+  const navigate = useNavigate();
+  const authStatus = useAuthStore((s) => s.status);
+  const cartLoaded = useCartStore((s) => s.loaded);
+  const cartLoading = useCartStore((s) => s.loading);
+  const items = useCartStore((s) => s.items);
+  const totalPrice = useCartStore((s) => s.totalPrice);
+  const loadCart = useCartStore((s) => s.load);
+
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [banner, setBanner] = useState(null);
+  const [placing, setPlacing] = useState(false);
+  /** Set as soon as initiate succeeds — keeps client on /checkout after cart sync clears items. */
+  const [activeOrderId, setActiveOrderId] = useState(null);
+  const [orderSnapshot, setOrderSnapshot] = useState(null);
+  const [checkoutTotal, setCheckoutTotal] = useState(null);
+
+  const loadAddresses = useCallback(async () => {
+    setAddressesLoading(true);
+    try {
+      const list = await listAddresses();
+      setAddresses(list);
+      if (list.length > 0) {
+        const def = list.find((a) => a.isDefault) || list[0];
+        setSelectedAddressId(def.id);
+      } else {
+        setSelectedAddressId(null);
+      }
+    } catch {
+      setBanner({ key: 'addr-load', content: 'Could not load shipping addresses. Please try again.' });
+      setAddresses([]);
+      setSelectedAddressId(null);
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return;
+    loadAddresses();
+  }, [authStatus, loadAddresses]);
+
+  useEffect(() => {
+    if (!activeOrderId || items.length > 0) return;
+    let cancelled = false;
+    getOrder(activeOrderId)
+      .then((o) => {
+        if (!cancelled) setOrderSnapshot(o);
+      })
+      .catch(() => {
+        if (!cancelled) setOrderSnapshot(null);
+      });
+    return () => { cancelled = true; };
+  }, [activeOrderId, items.length]);
+
+  const summaryLines = useMemo(() => {
+    if (items.length > 0) {
+      return items.map((item) => ({
+        key: item.id,
+        brand: item.productBrand,
+        model: item.productModel,
+        colorway: item.productColorway,
+        size: item.sizeLabel,
+        quantity: item.quantity,
+        lineTotal: item.lineTotal,
+      }));
+    }
+    const oItems = orderSnapshot?.items;
+    if (!oItems) return [];
+    return oItems.map((it) => ({
+      key: it.id,
+      brand: it.productBrand,
+      model: it.productModel,
+      colorway: it.productColorway,
+      size: it.sizeLabel,
+      quantity: it.quantity,
+      lineTotal: it.lineTotal,
+    }));
+  }, [items, orderSnapshot]);
+
+  const displayTotal = useMemo(() => {
+    if (items.length > 0) return totalPrice;
+    if (checkoutTotal != null) return checkoutTotal;
+    if (orderSnapshot?.totalAmount != null) return Number(orderSnapshot.totalAmount);
+    return totalPrice;
+  }, [items.length, orderSnapshot, checkoutTotal, totalPrice]);
+
+  const mapApiErrorToBanner = (e) => {
+    if (!e || typeof e !== 'object') {
+      return 'Something went wrong. Please try again.';
+    }
+    const status = e.status;
+    const code = e.errorCode;
+    if (status === 401) {
+      navigate('/login?redirect=/checkout', { replace: true });
+      return null;
+    }
+    if (status === 400 && code === 'VALIDATION_FAILED') {
+      return 'Please review your cart and address.';
+    }
+    if (status === 404) {
+      const path = typeof e.raw?.path === 'string' ? e.raw.path : '';
+      if (path.includes('/checkout/initiate')) {
+        return 'Selected address could not be used. Please pick another.';
+      }
+      return 'Something went wrong. Please try again.';
+    }
+    if (status === 409 && code === 'INSUFFICIENT_STOCK') {
+      return (
+        <span>
+          One or more items are no longer in stock. Return to{' '}
+          <Link to="/cart" className="font-medium underline">cart</Link>.
+        </span>
+      );
+    }
+    if (status === 409 && code === 'ORDER_NOT_PAYABLE') {
+      return 'Order is no longer payable. Please start over.';
+    }
+    if (status === 400 && code === 'EMPTY_CART') {
+      return (
+        <span>
+          Your cart is empty.{' '}
+          <Link to="/cart" className="font-medium underline">Back to cart</Link>
+        </span>
+      );
+    }
+    if (status === 0 || status >= 500) {
+      return 'Something went wrong. Please try again.';
+    }
+    return e.message || 'Something went wrong. Please try again.';
+  };
+
+  const runPayStep = async (orderId) => {
+    const pay = await payOrder(orderId);
+    if (pay.paymentStatus === 'FAILED') {
+      setBanner({
+        key: `pay-fail-${Date.now()}`,
+        content: 'Payment failed. Please try again or use a different method.',
+      });
+      return false;
+    }
+    if (pay.orderStatus === 'PAID' && pay.paymentStatus === 'SUCCEEDED') {
+      await loadCart();
+      setActiveOrderId(null);
+      setOrderSnapshot(null);
+      setCheckoutTotal(null);
+      navigate(`/orders/${orderId}?placed=true`, { replace: false });
+      return true;
+    }
+    setBanner({
+      key: `pay-state-${Date.now()}`,
+      content: 'Something went wrong. Please try again.',
+    });
+    return false;
+  };
+
+  const handlePlaceOrder = async () => {
+    if (placing) return;
+    setBanner(null);
+
+    if (activeOrderId) {
+      setPlacing(true);
+      try {
+        await runPayStep(activeOrderId);
+      } catch (e) {
+        const msg = mapApiErrorToBanner(e);
+        if (msg) setBanner({ key: `err-${Date.now()}`, content: msg });
+      } finally {
+        setPlacing(false);
+      }
+      return;
+    }
+
+    if (!selectedAddressId || addresses.length === 0) return;
+
+    setPlacing(true);
+    let newOrderId = null;
+    try {
+      const init = await initiateCheckout({ addressId: selectedAddressId });
+      newOrderId = init.orderId;
+      setActiveOrderId(init.orderId);
+      setCheckoutTotal(Number(init.totalAmount));
+      await loadCart();
+      await runPayStep(init.orderId);
+    } catch (e) {
+      if (!newOrderId) {
+        setActiveOrderId(null);
+        setOrderSnapshot(null);
+        setCheckoutTotal(null);
+      }
+      const msg = mapApiErrorToBanner(e);
+      if (msg) setBanner({ key: `err-${Date.now()}`, content: msg });
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  if (authStatus !== 'authenticated') {
+    return <p className="text-ink-soft">Loading…</p>;
+  }
+
+  if (!cartLoaded || addressesLoading) {
+    return <p className="text-ink-soft">Loading checkout…</p>;
+  }
+
+  if (items.length === 0 && !activeOrderId) {
+    return <Navigate to="/cart" replace />;
+  }
+
+  const hasAddresses = addresses.length > 0;
+  const canSubmit =
+    !placing &&
+    !cartLoading &&
+    (hasAddresses || activeOrderId) &&
+    (summaryLines.length > 0 || (activeOrderId && checkoutTotal != null));
+
+  return (
+    <div className="max-w-2xl mx-auto py-4">
+      <h1 className="text-3xl font-bold mb-6 text-ink">Checkout</h1>
+
+      {banner && (
+        <CheckoutErrorBanner
+          message={banner.content}
+          onDismiss={() => setBanner(null)}
+        />
+      )}
+
+      {activeOrderId && items.length === 0 && (
+        <p className="text-sm text-ink-soft mb-4">
+          Your cart was cleared for this order. Complete payment below, or{' '}
+          <Link to="/orders" className="text-teal hover:underline">view your orders</Link>.
+        </p>
+      )}
+
+      <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <h2 className="font-semibold text-lg text-ink">Order summary</h2>
+          <Link to="/cart" className="text-sm text-teal hover:text-teal-dark hover:underline font-medium">
+            Edit cart
+          </Link>
+        </div>
+        {summaryLines.length === 0 ? (
+          <p className="text-sm text-ink-soft">Loading line items…</p>
+        ) : (
+          <ul className="space-y-4 mb-4">
+            {summaryLines.map((line) => (
+              <li key={line.key} className="flex justify-between gap-4 text-sm border-b border-cream-border pb-4 last:border-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase text-ink-soft">{line.brand}</p>
+                  <p className="font-medium text-ink">{line.model}</p>
+                  <p className="text-ink-soft">
+                    {line.colorway} · Size {line.size} · Qty {line.quantity}
+                  </p>
+                </div>
+                <p className="font-semibold text-ink flex-shrink-0">{formatPeso(line.lineTotal)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="space-y-2 text-sm border-t border-cream-border pt-4">
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Subtotal</span>
+            <span className="text-ink">{formatPeso(displayTotal)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Shipping</span>
+            <span className="text-ink-soft">FREE</span>
+          </div>
+          <div className="flex justify-between font-semibold text-ink pt-2">
+            <span>Total</span>
+            <span>{formatPeso(displayTotal)}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white border border-cream-border rounded-lg p-6 mb-8">
+        <h2 className="font-semibold text-lg mb-4 text-ink">Shipping address</h2>
+        {!hasAddresses ? (
+          <div>
+            <p className="text-sm text-ink-soft mb-4">
+              Add a shipping address before checking out.
+            </p>
+            <Link to="/profile#saved-addresses" className="btn-secondary inline-flex">
+              Add address in profile
+            </Link>
+          </div>
+        ) : (
+          <fieldset className="space-y-3">
+            <legend className="sr-only">Choose shipping address</legend>
+            {addresses.map((a) => (
+              <label
+                key={a.id}
+                className={`flex gap-3 p-3 rounded-md border cursor-pointer ${
+                  selectedAddressId === a.id ? 'border-teal bg-cream-dark' : 'border-cream-border'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="checkout-address"
+                  value={a.id}
+                  className="mt-1"
+                  checked={selectedAddressId === a.id}
+                  onChange={() => setSelectedAddressId(a.id)}
+                />
+                <div className="text-sm text-ink">
+                  <p className="font-medium">{a.recipientName}</p>
+                  <p className="text-ink-soft">{a.phone}</p>
+                  <p>
+                    {a.addressLine1}
+                    {a.addressLine2 ? `, ${a.addressLine2}` : ''}
+                  </p>
+                  <p>
+                    {a.city}, {a.province} {a.zipCode}
+                  </p>
+                </div>
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </section>
+
+      {(hasAddresses || activeOrderId) && (
+        <button
+          type="button"
+          onClick={handlePlaceOrder}
+          disabled={!canSubmit}
+          className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {placing
+            ? 'Processing…'
+            : activeOrderId
+              ? `Retry payment — ${formatPeso(displayTotal)}`
+              : `Place Order — ${formatPeso(displayTotal)}`}
+        </button>
+      )}
+
+      <Link to="/cart" className="block text-center text-sm text-ink-soft hover:text-ink mt-6">
+        ← Back to cart
+      </Link>
+    </div>
+  );
+}

@@ -66,7 +66,7 @@ export default function ProfilePage() {
             <p className="text-sm text-success">Address added — you can continue to checkout.</p>
             <button
               type="button"
-              onClick={() => navigate('/checkout/review')}
+              onClick={() => navigate('/checkout')}
               className="btn-primary !px-4 !py-2 text-sm"
             >
               Continue to checkout

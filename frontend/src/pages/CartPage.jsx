@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
-import { listAddresses } from '../api/addresses.js';
 import { formatPeso } from '../utils/formatters.js';
 
 const MAX_QTY_PER_ITEM = 10;
@@ -17,26 +16,6 @@ export default function CartPage() {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const remove = useCartStore((s) => s.remove);
   const navigate = useNavigate();
-  const [checkingOut, setCheckingOut] = useState(false);
-  const [genericError, setGenericError] = useState(null);
-
-  const handleCheckout = async () => {
-    if (checkingOut) return;
-    setCheckingOut(true);
-    setGenericError(null);
-    try {
-      const addresses = await listAddresses();
-      if (addresses.length === 0) {
-        navigate('/profile?reason=checkout', { replace: false });
-      } else {
-        navigate('/checkout/review');
-      }
-    } catch (e) {
-      setGenericError(e.message || 'Could not start checkout. Please try again.');
-    } finally {
-      setCheckingOut(false);
-    }
-  };
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
@@ -48,15 +27,7 @@ export default function CartPage() {
     return <p className="text-ink-soft">Loading cart…</p>;
   }
 
-  if (items.length === 0) {
-    return (
-      <div className="py-16 text-center">
-        <h1 className="text-2xl font-bold mb-2 text-ink">Your cart is empty</h1>
-        <p className="text-ink-soft mb-6">Find some kicks worth keeping.</p>
-        <Link to="/catalog" className="btn-primary">Browse catalog</Link>
-      </div>
-    );
-  }
+  const cartEmpty = items.length === 0;
 
   return (
     <div>
@@ -66,20 +37,26 @@ export default function CartPage() {
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Items list */}
         <div className="lg:col-span-2 space-y-4">
-          {items.map((item) => (
-            <CartLineItem
-              key={item.id}
-              item={item}
-              cartLoading={cartLoading}
-              onUpdate={updateQuantity}
-              onRemove={remove}
-            />
-          ))}
+          {cartEmpty ? (
+            <div className="py-12 text-center bg-white border border-cream-border rounded-lg">
+              <h2 className="text-xl font-bold mb-2 text-ink">Your cart is empty</h2>
+              <p className="text-ink-soft mb-6">Find some kicks worth keeping.</p>
+              <Link to="/catalog" className="btn-primary">Browse catalog</Link>
+            </div>
+          ) : (
+            items.map((item) => (
+              <CartLineItem
+                key={item.id}
+                item={item}
+                cartLoading={cartLoading}
+                onUpdate={updateQuantity}
+                onRemove={remove}
+              />
+            ))
+          )}
         </div>
 
-        {/* Summary */}
         <div className="bg-white border border-cream-border rounded-lg p-6 h-fit lg:sticky lg:top-24">
           <h2 className="font-semibold text-lg mb-4 text-ink">Order summary</h2>
           <div className="space-y-2 text-sm mb-4">
@@ -89,10 +66,7 @@ export default function CartPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-ink-soft">Shipping</span>
-              <span className="text-ink-soft">
-                {/* TODO: F-future — compute real shipping fee */}
-                Free (MVP)
-              </span>
+              <span className="text-ink-soft">FREE</span>
             </div>
           </div>
           <div className="border-t border-cream-border pt-4 mb-6">
@@ -101,18 +75,14 @@ export default function CartPage() {
               <span className="text-lg">{formatPeso(totalPrice)}</span>
             </div>
           </div>
-          {genericError && (
-            <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded px-3 py-2 mb-4">
-              {genericError}
-            </p>
-          )}
           <button
             type="button"
-            onClick={handleCheckout}
-            disabled={checkingOut || cartLoading}
-            className="btn-primary w-full"
+            onClick={() => navigate('/checkout')}
+            disabled={cartEmpty || cartLoading}
+            title={cartEmpty ? 'Your cart is empty' : undefined}
+            className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {checkingOut ? 'Loading…' : 'Continue to checkout'}
+            Checkout
           </button>
           <Link to="/catalog" className="block text-center text-sm text-ink-soft hover:text-ink mt-4">
             Continue shopping
