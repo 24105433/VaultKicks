@@ -23,7 +23,7 @@
 
 #### 1.3 Cart, Checkout, and Overselling Protection
 - **FR-020 (Cart Add/Update/Remove):** Customers shall be able to add, update quantity, and remove items from cart.
-- **FR-021 (Price Computation):** The system shall compute subtotal, shipping fee, and grand total automatically.
+- **FR-021 (Price Computation):** The system shall compute **subtotal**, **shipping fee**, and **grand total** automatically. Shipping fee is determined by the **Geographic Shipping Policy** defined in **§1.9**. Grand total equals subtotal plus shipping fee. Promotional discount handling, when implemented under **FR-051**, is applied to the subtotal before shipping calculation.
 - **FR-022 (Temporary Reservation):** During checkout, the system shall place a temporary reservation lock on selected size variants.
 - **FR-023 (Reservation Timeout):** Reservation locks shall expire after a configurable timeout (e.g., 10 minutes) if payment is not completed.
 - **FR-024 (Atomic Stock Validation):** Before order creation, the system shall perform atomic stock validation to prevent two users from purchasing the same last item simultaneously.
@@ -57,7 +57,7 @@
 #### 1.7 Email Notification Service (Spring Mail Exploration)
 - **FR-060 (Service Integration):** The backend shall integrate an Email Notification Service using Spring Boot Starter Mail.
 - **FR-061 (Registration Email):** The system shall send a welcome/registration-success email after successful account creation.
-- **FR-062 (Order Confirmation Email):** The system shall send order confirmation email after mock payment returns `SUCCESS`.
+- **FR-062 (Order Confirmation Email):** The system shall send order confirmation email after mock payment returns `SUCCESS`. The email shall include itemized lines, **subtotal**, **shipping fee**, **grand total**, ship-to address snapshot, and a delivery expectation statement consistent with the active **Geographic Shipping Policy (§1.9)** — for the current scope, same-day delivery within the free-shipping cities.
 - **FR-063 (Shipping Update Email):** The system shall send status update email when admin marks an order as `Shipped`.
 - **FR-064 (Template-Based Messages):** Email content shall use reusable templates with placeholders (name, order ID, status, tracking number).
 - **FR-065 (Failure Handling):** Email send failures shall be logged and retried asynchronously without blocking checkout/order workflows.
@@ -65,6 +65,17 @@
 #### 1.8 Customer Support
 - **FR-070 (Issue Reporting):** Customers shall be able to submit support tickets for system/order issues.
 - **FR-071 (Return/Refund Request):** Customers shall be able to request return/refund with reason and supporting details, subject to admin review.
+
+#### 1.9 Geographic Shipping Policy (FR-080–FR-083)
+
+**Scope statement.** Vault Kicks is a capstone academic project with intentionally limited geographic operating scope. Real-world shipping logistics — multi-courier integration, zone-based rate cards, weight and dimensional pricing, international customs, address validation against postal databases — are out of scope. The simplified geographic policy below models the local fulfillment footprint of a single-operator Cebu-based business and is sufficient to demonstrate the cart-to-order pricing flow (FR-021), the order confirmation receipt (FR-034), and the regional constraint on customer-facing operations.
+
+| ID | Requirement |
+|----|-------------|
+| **FR-080** | The system shall apply a **zero shipping fee** to orders whose ship-to city is one of: **Cebu City, Mandaue City, Lapu-Lapu City, Talisay City, Minglanilla, Consolacion** (the **free-shipping cities**). City matching shall be case-insensitive and trim leading/trailing whitespace. |
+| **FR-081** | The system shall apply a **flat shipping fee of ₱100** to orders shipping to any other location **within Cebu Province**. Province matching shall be case-insensitive against the value `Cebu`. |
+| **FR-082** | The system shall apply a **zero shipping fee** to any order whose **subtotal is ₱5,000.00 or higher**, overriding FR-081 (FR-080 cities remain ₱0 regardless of subtotal). |
+| **FR-083** | The system shall **reject checkout** with error code `UNSUPPORTED_SHIPPING_REGION` (HTTP 400) for any order whose ship-to province is not Cebu. The capstone scope is explicitly limited to Cebu Province; full national/international shipping logic is intentionally out of scope.
 
 ---
 

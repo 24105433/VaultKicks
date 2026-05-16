@@ -122,6 +122,17 @@
 
 ---
 
+## Geographic shipping policy
+
+| User Story ID | FR mapping | User story | Acceptance criteria (AC) | Story points | Priority |
+|-----------------|------------|------------|--------------------------|--------------|----------|
+| **US-040** | **FR-080** | As a **Customer** in one of the free-shipping cities, I want **my shipping fee to be ₱0**, so that **I see the expected cost.** | **AC1:** Saved address city matches Tier A list (case-insensitive). **AC2:** Checkout review and order totals show shipping **Free** and subtotal + shipping = grand total. **AC3:** Integration test or manual scenario confirms `shippingFee` persisted as zero on the order. | 3 | High |
+| **US-041** | **FR-081** | As a **Customer** elsewhere in Cebu Province, I want **a clearly displayed ₱100 flat shipping fee**, so that **I am not surprised at checkout.** | **AC1:** Address province is Cebu, city not in Tier A, subtotal below threshold → quote returns flat fee. **AC2:** UI shows **PHP 100.00** and the flat-rate caption. **AC3:** Order `totalAmount` = subtotal + 100 for that scenario. | 3 | High |
+| **US-042** | **FR-082** | As a **Customer** with a cart of **₱5,000 or more**, I want **shipping to be free**, so that **the threshold benefit applies automatically.** | **AC1:** Subtotal ≥ 5000 with a Tier B city still yields zero shipping fee. **AC2:** Tier label may be `FREE_THRESHOLD` vs `FREE_CITY`; customer sees **Free**. **AC3:** Order stores `shippingFee` = 0 and correct `totalAmount`. | 3 | High |
+| **US-043** | **FR-083** | As a **Customer outside Cebu Province**, I want **a clear message that VaultKicks does not ship to my region**, so that **I am not stuck in an unrecoverable checkout state.** | **AC1:** Quote and initiate checkout return **400** with `UNSUPPORTED_SHIPPING_REGION`. **AC2:** Checkout review shows the red banner and disables Pay. **AC3:** No order or reservations created for that attempt. | 5 | High |
+
+---
+
 ## Traceability summary (FR → user stories)
 
 | FR range | User story IDs |
@@ -134,6 +145,7 @@
 | FR-040–044 | US-023–026 |
 | FR-050–055 | US-027–031 |
 | FR-060–065 | US-032–034 |
+| FR-080–083 | US-040–043 |
 | FR-070–071 | US-035–036 |
 
 ---

@@ -29,7 +29,7 @@ VaultKicks is an online sneaker shop backend built with Spring Boot, focused on 
 - [ ] Phase 5: RBAC and protected routes
 - [ ] Phase 6: catalog domain
 - [ ] Phase 7: cart domain
-- [ ] Phase 8: checkout/payment/order flow
+- [ ] Phase 8: end-to-end checkout and orders
 - [ ] Phase 9: admin/support/audit modules
 
 ## Known issues

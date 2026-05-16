@@ -131,11 +131,11 @@ Functionality is summarized along **five major process areas** (DFD Level 1 in `
 |---|----------------|--------|
 | **1** | **Identity Management** | Registration, login/logout, profile, address book, RBAC; FR-001–006. |
 | **2** | **Catalog / Discovery** | Listing, product detail, search, filter/sort, size-level stock, authenticity badge visibility, **Vault Kicks logo on all pages**; browsing and discovery are available to **Guest** and **Customer** users without login; FR-010–017. |
-| **3** | **Reservation / Checkout** | Cart, price computation, temporary reservations, timeout, atomic stock validation, release; add-to-cart and checkout require an authenticated **Customer** account, and guests are prompted to register/login before cart actions; FR-020, FR-020a, FR-021–025. |
+| **3** | **Reservation / Checkout** | Cart, price computation (subtotal/shipping/total per **FR-021** and **§3.2.9**, **FR-080–083**), temporary reservations, timeout, atomic stock validation, release; add-to-cart and checkout require an authenticated **Customer** account, and guests are prompted to register/login before cart actions; FR-020, FR-020a, FR-021–025. |
 | **4** | **Mock Payment** | Simulated gateway, payment states, trigger rules, test overrides, receipt; FR-030–034. |
 | **5** | **Order Fulfillment** | Order history/status, cancellation, shipping metadata, audit; admin inventory, pricing, authenticity dashboard; FR-040–044, FR-050–055, plus email FR-060–065 in integration. |
 
-*Email (FR-060–065) and support (FR-070–071) are specified in §3.2.*
+*Email (FR-060–065), geographic shipping (FR-080–083), and support (FR-070–071) are specified in §3.2.*
 
 ---
 
@@ -217,7 +217,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 |----|-------------|
 | **FR-020** | Customers shall **add**, **update quantity**, and **remove** cart items. |
 | **FR-020a** | When a guest user attempts to add a product to cart, the system shall not add the item, shall show an account-required prompt/modal, shall provide **Create an Account** and **Log In** calls-to-action, and after successful registration/login shall return the user to the product or catalog page they were browsing (not forced to homepage). |
-| **FR-021** | The system shall compute **subtotal**, **shipping fee**, and **grand total** automatically. |
+| **FR-021** | The system shall compute **subtotal**, **shipping fee**, and **grand total** automatically. Shipping fee is determined by the **Geographic Shipping Policy** defined in **§3.2.9**. Grand total equals subtotal plus shipping fee. Promotional discount handling, when implemented under **FR-051**, is applied to the subtotal before shipping calculation. |
 | **FR-022** | During checkout, place a **temporary reservation lock** on selected size variants. |
 | **FR-023** | Reservation locks shall **expire** after a **configurable** timeout (e.g., 10 minutes) if payment is not completed. |
 | **FR-024** | Before order creation, perform **atomic stock validation** to prevent concurrent purchase of the same last item. |
@@ -260,12 +260,12 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 |----|-------------|
 | **FR-060** | Integrate email using **Spring Boot Starter Mail**. |
 | **FR-061** | Send **welcome/registration-success** email after account creation. |
-| **FR-062** | Send **order confirmation** email after mock payment returns **`SUCCESS`**. |
+| **FR-062** | Send **order confirmation** email after mock payment returns **`SUCCESS`**. The email shall include itemized lines, **subtotal**, **shipping fee**, **grand total**, ship-to address snapshot, and a delivery expectation statement consistent with the active **Geographic Shipping Policy (§3.2.9)** — for the current scope, this is same-day delivery within the free-shipping cities. |
 | **FR-063** | Send **shipping update** email when admin marks order **`Shipped`**. |
 | **FR-064** | Use **reusable templates** with placeholders (name, order ID, status, tracking number). |
 | **FR-065** | Email failures shall be **logged** and **retried asynchronously** without blocking checkout/order workflows. |
 
-*Functional identifiers FR-001 through FR-065 are fully specified above, with additional catalog/cart gate requirements **FR-017** and **FR-020a**.*
+*Functional identifiers **FR-001** through **FR-083** are fully specified in §3.2, with additional catalog/cart gate requirements **FR-017** and **FR-020a**.*
 
 ### 3.2.8 Customer support (FR-070–FR-071)
 
@@ -273,6 +273,17 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 |----|-------------|
 | **FR-070** | Customers shall submit **support tickets** for system/order issues. |
 | **FR-071** | Customers shall request **return/refund** with reason and details, subject to **admin review**. |
+
+### 3.2.9 Geographic Shipping Policy (FR-080–FR-083)
+
+**Scope statement.** Vault Kicks is a capstone academic project with intentionally limited geographic operating scope. Real-world shipping logistics — multi-courier integration, zone-based rate cards, weight and dimensional pricing, international customs, address validation against postal databases — are out of scope. The simplified geographic policy below models the local fulfillment footprint of a single-operator Cebu-based business and is sufficient to demonstrate the cart-to-order pricing flow (**FR-021**), the order confirmation receipt (**FR-034**), and the regional constraint on customer-facing operations.
+
+| ID | Requirement |
+|----|-------------|
+| **FR-080** | The system shall apply a **zero shipping fee** to orders whose ship-to city is one of: **Cebu City, Mandaue City, Lapu-Lapu City, Talisay City, Minglanilla, Consolacion** (the **free-shipping cities**). City matching shall be case-insensitive and trim leading/trailing whitespace. |
+| **FR-081** | The system shall apply a **flat shipping fee of ₱100** to orders shipping to any other location **within Cebu Province**. Province matching shall be case-insensitive against the value `Cebu`. |
+| **FR-082** | The system shall apply a **zero shipping fee** to any order whose **subtotal is ₱5,000.00 or higher**, overriding **FR-081** (**FR-080** cities remain ₱0 regardless of subtotal). |
+| **FR-083** | The system shall **reject checkout** with error code `UNSUPPORTED_SHIPPING_REGION` (HTTP 400) for any order whose ship-to province is not Cebu. The capstone scope is explicitly limited to Cebu Province; full national/international shipping logic is intentionally out of scope. |
 
 ---
 

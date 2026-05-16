@@ -10,6 +10,12 @@ The intent is twofold: provide an honest assessment of what the system does and 
 
 
 
+\## Documentation maintenance rule
+
+\*\*Rule:\*\* Any future change to customer-facing behavior — payment flow, shipping policy, account requirements, order statuses, supported regions, supported product categories — \*\*must\*\* update `HowItWorksPage.jsx` in the same commit. The page is the customer-visible source of truth and must not drift from implementation. Reviewers should reject PRs that change behavior without a matching doc edit.
+
+
+
 \---
 
 
