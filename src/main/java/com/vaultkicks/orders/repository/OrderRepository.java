@@ -41,6 +41,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
      * to avoid N+1 selects when serializing.
      */
     @EntityGraph(attributePaths = {
+        "user",
         "items",
         "items.sizeVariant",
         "items.sizeVariant.colorway",

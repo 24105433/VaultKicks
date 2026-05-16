@@ -18,10 +18,13 @@ import com.vaultkicks.common.exception.IdempotencyConflictException;
 import com.vaultkicks.common.exception.InsufficientStockException;
 import com.vaultkicks.common.exception.OrderNotPayableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
+import com.vaultkicks.notification.service.EmailNotificationService;
 import com.vaultkicks.orders.dto.CheckoutLineRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutResponse;
 import com.vaultkicks.orders.dto.PayOrderResponse;
+import com.vaultkicks.orders.dto.QuoteShippingRequest;
+import com.vaultkicks.orders.dto.QuoteShippingResponse;
 import com.vaultkicks.orders.entity.Order;
 import com.vaultkicks.orders.entity.OrderItem;
 import com.vaultkicks.orders.entity.Payment;
@@ -34,6 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -75,6 +80,8 @@ public class CheckoutService {
     private final UserRepository userRepository;
     private final AddressService addressService;
     private final MockPaymentService paymentService;
+    private final ShippingFeeCalculator shippingFeeCalculator;
+    private final EmailNotificationService emailNotificationService;
 
     /**
      * Customer initiates checkout. Reserves stock, creates a PENDING_PAYMENT order.
@@ -159,6 +166,10 @@ public class CheckoutService {
             }
         }
 
+        // Fail fast for unsupported regions (FR-083) before taking stock locks — uses catalog pricing only.
+        BigDecimal previewSubtotal = computeSubtotalPreview(linesToReserve);
+        shippingFeeCalculator.quote(address, previewSubtotal);
+
         // Reserve stock for every line. Lock variants one at a time.
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expiresAt = now.plusMinutes(RESERVATION_TTL_MINUTES);
@@ -166,7 +177,10 @@ public class CheckoutService {
         Order order = Order.builder()
                 .user(user)
                 .status(OrderStatus.PENDING_PAYMENT)
-                .totalAmount(BigDecimal.ZERO)   // recomputed below
+                .totalAmount(BigDecimal.ZERO)   // recomputed below (grand total)
+                .subtotalAmount(BigDecimal.ZERO)
+                .shippingFee(BigDecimal.ZERO)
+                .shippingCity("")
                 .shippingAddressSnapshot(shippingAddressSnapshot)
                 .idempotencyKey(idempotencyKey)
                 .items(new HashSet<>())
@@ -245,7 +259,12 @@ public class CheckoutService {
             throw new InsufficientStockException(problems);
         }
 
-        order.setTotalAmount(runningTotal);
+        ShippingQuote shippingQuote = shippingFeeCalculator.quote(address, runningTotal);
+        String citySnap = address.getCity() != null ? address.getCity().trim() : "";
+        order.setSubtotalAmount(runningTotal);
+        order.setShippingFee(shippingQuote.fee());
+        order.setTotalAmount(runningTotal.add(shippingQuote.fee()));
+        order.setShippingCity(citySnap);
 
         // Persist order. The DB UNIQUE constraint on idempotency_key is the safety net
         // for the race where two concurrent requests both passed the lookup above.
@@ -266,10 +285,50 @@ public class CheckoutService {
             cartRepository.save(cart);
         }
 
-        log.info("Checkout initiated [user={}, orderId={}, total={}, items={}, express={}]",
-                userEmail, saved.getId(), runningTotal, saved.getItems().size(), expressCheckout);
+        log.info(
+                "Checkout initiated [user={}, orderId={}, subtotal={}, shipping={}, total={}, items={}, express={}]",
+                userEmail,
+                saved.getId(),
+                runningTotal,
+                shippingQuote.fee(),
+                saved.getTotalAmount(),
+                saved.getItems().size(),
+                expressCheckout);
 
         return toInitiateResponse(saved);
+    }
+
+    /**
+     * Shipping quote for the current cart and a saved address (checkout review page).
+     */
+    public QuoteShippingResponse quoteShipping(String userEmail, QuoteShippingRequest request) {
+        User user = loadUser(userEmail);
+        Address address = addressService.requireOwnedAddress(userEmail, request.addressId());
+        Cart cart = cartRepository.findByUserId(user.getId()).orElseThrow(EmptyCartException::new);
+        if (cart.getItems().isEmpty()) {
+            throw new EmptyCartException();
+        }
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (CartItem ci : cart.getItems()) {
+            BigDecimal unit = ci.getSizeVariant().effectivePrice();
+            subtotal = subtotal.add(unit.multiply(BigDecimal.valueOf(ci.getQuantity())));
+        }
+        ShippingQuote q = shippingFeeCalculator.quote(address, subtotal);
+        String city = address.getCity() != null ? address.getCity() : "";
+        return new QuoteShippingResponse(subtotal, q.fee(), subtotal.add(q.fee()), q.tier(), city);
+    }
+
+    private BigDecimal computeSubtotalPreview(List<Map.Entry<UUID, Integer>> linesToReserve) {
+        BigDecimal sub = BigDecimal.ZERO;
+        for (Map.Entry<UUID, Integer> line : linesToReserve) {
+            UUID variantId = line.getKey();
+            SizeVariant variant = sizeVariantRepository
+                    .findById(variantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Size variant not found: " + variantId));
+            BigDecimal unitPrice = variant.effectivePrice();
+            sub = sub.add(unitPrice.multiply(BigDecimal.valueOf(line.getValue())));
+        }
+        return sub;
     }
 
     /**
@@ -342,6 +401,7 @@ public class CheckoutService {
             orderRepository.save(order);
             removeOrderedItemsFromCart(order);
             log.info("Order PAID [orderId={}, txId={}]", order.getId(), result.transactionId());
+            scheduleOrderConfirmationEmailAfterCommit(order.getId());
             return new PayOrderResponse(
                     order.getId(),
                     OrderStatus.PAID,
@@ -429,6 +489,28 @@ public class CheckoutService {
         order.setStatus(OrderStatus.EXPIRED);
         orderRepository.save(order);
         log.info("Order EXPIRED due to stale reservations [orderId={}]", order.getId());
+    }
+
+    private void scheduleOrderConfirmationEmailAfterCommit(UUID orderId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            try {
+                emailNotificationService.sendOrderConfirmationEmail(orderId);
+            } catch (Exception e) {
+                log.warn("Order confirmation email scheduling failed: {}", e.getMessage());
+            }
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            emailNotificationService.sendOrderConfirmationEmail(orderId);
+                        } catch (Exception e) {
+                            log.warn("Order confirmation email scheduling failed: {}", e.getMessage());
+                        }
+                    }
+                });
     }
 
     private User loadUser(String email) {

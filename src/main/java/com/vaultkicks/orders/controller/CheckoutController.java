@@ -3,6 +3,8 @@ package com.vaultkicks.orders.controller;
 import com.vaultkicks.orders.dto.InitiateCheckoutRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutResponse;
 import com.vaultkicks.orders.dto.PayOrderResponse;
+import com.vaultkicks.orders.dto.QuoteShippingRequest;
+import com.vaultkicks.orders.dto.QuoteShippingResponse;
 import com.vaultkicks.orders.service.CheckoutService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,13 @@ public class CheckoutController {
                 idempotencyKey,
                 request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/quote-shipping")
+    public ResponseEntity<QuoteShippingResponse> quoteShipping(
+            @Valid @RequestBody QuoteShippingRequest request, Authentication authentication) {
+        QuoteShippingResponse body = checkoutService.quoteShipping(authentication.getName(), request);
+        return ResponseEntity.ok(body);
     }
 
     @PostMapping("/{orderId}/pay")

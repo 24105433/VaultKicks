@@ -64,8 +64,19 @@ public class Order extends BaseEntity {
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
+    /** Line-item sum at checkout (before shipping). */
+    @Column(name = "subtotal_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal subtotalAmount;
+
+    @Column(name = "shipping_fee", nullable = false, precision = 10, scale = 2)
+    private BigDecimal shippingFee;
+
     @Column(name = "shipping_address_snapshot", nullable = false, length = 500)
     private String shippingAddressSnapshot;
+
+    /** Ship-to city snapshot (address.city at checkout) for receipts and admin. */
+    @Column(name = "shipping_city", nullable = false, length = 100)
+    private String shippingCity;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "idempotency_key", nullable = false, length = 36, unique = true, columnDefinition = "CHAR(36)")

@@ -11,6 +11,8 @@ import java.util.UUID;
 public record OrderDetailResponse(
         UUID id,
         OrderStatus status,
+        BigDecimal subtotalAmount,
+        BigDecimal shippingFee,
         BigDecimal totalAmount,
         String shippingAddress,
         LocalDateTime createdAt,

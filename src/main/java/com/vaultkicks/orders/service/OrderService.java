@@ -85,6 +85,8 @@ public class OrderService {
         return new OrderDetailResponse(
                 order.getId(),
                 order.getStatus(),
+                order.getSubtotalAmount(),
+                order.getShippingFee(),
                 order.getTotalAmount(),
                 order.getShippingAddressSnapshot(),
                 order.getCreatedAt(),

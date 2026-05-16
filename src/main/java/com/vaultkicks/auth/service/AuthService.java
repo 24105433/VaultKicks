@@ -12,11 +12,16 @@ import com.vaultkicks.common.exception.EmailAlreadyExistsException;
 import com.vaultkicks.common.exception.InvalidCurrentPasswordException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
+import com.vaultkicks.notification.service.EmailNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +31,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
+    private final EmailNotificationService emailNotificationService;
 
     /**
      * Registers a new customer account.
@@ -62,7 +68,30 @@ public class AuthService {
 
         User saved = userRepository.save(user);
         log.info("User registered successfully [id={}, email={}]", saved.getId(), saved.getEmail());
+        scheduleWelcomeEmailAfterCommit(saved.getId());
         return saved;
+    }
+
+    private void scheduleWelcomeEmailAfterCommit(UUID userId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            try {
+                emailNotificationService.sendWelcomeEmail(userId);
+            } catch (Exception e) {
+                log.warn("Welcome email scheduling failed: {}", e.getMessage());
+            }
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            emailNotificationService.sendWelcomeEmail(userId);
+                        } catch (Exception e) {
+                            log.warn("Welcome email scheduling failed: {}", e.getMessage());
+                        }
+                    }
+                });
     }
 
     @Transactional
