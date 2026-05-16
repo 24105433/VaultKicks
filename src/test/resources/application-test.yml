@@ -22,3 +22,5 @@ vaultkicks:
     mock:
       success-rate: 1.0
       seed: 42
+  mail:
+    enabled: false

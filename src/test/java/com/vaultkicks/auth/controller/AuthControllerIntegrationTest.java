@@ -6,6 +6,8 @@ import com.vaultkicks.auth.dto.RegisterRequest;
 import com.vaultkicks.auth.dto.UpdateProfileRequest;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.notification.repository.NotificationLogRepository;
+import com.vaultkicks.testsupport.SyncAsyncTestConfig;
 import com.vaultkicks.common.enums.UserRole;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
@@ -13,15 +15,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -32,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@Import(SyncAsyncTestConfig.class)
 @DisplayName("AuthController integration")
 class AuthControllerIntegrationTest {
 
@@ -43,6 +49,9 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private NotificationLogRepository notificationLogRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -303,5 +312,20 @@ class AuthControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(change)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("TC-AUTH-EMAIL-1: registration creates WELCOME notification log (mail disabled)")
+    void registration_writesWelcomeNotificationLog() throws Exception {
+        long before = notificationLogRepository.count();
+        String email = "reg-log-" + UUID.randomUUID() + "@vk.com";
+        RegisterRequest request =
+                new RegisterRequest(email, "MyP@ssw0rd!", "Log", "User", "+639171234567");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+        assertThat(notificationLogRepository.count()).isEqualTo(before + 1);
     }
 }

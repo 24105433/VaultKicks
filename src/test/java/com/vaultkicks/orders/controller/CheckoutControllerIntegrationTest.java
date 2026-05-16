@@ -5,25 +5,33 @@ import com.vaultkicks.address.entity.Address;
 import com.vaultkicks.address.repository.AddressRepository;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.notification.repository.NotificationLogRepository;
 import com.vaultkicks.cart.dto.AddCartItemRequest;
+import com.vaultkicks.catalog.entity.SizeVariant;
+import com.vaultkicks.catalog.repository.SizeVariantRepository;
 import com.vaultkicks.common.enums.UserRole;
 import jakarta.servlet.http.Cookie;
+import com.vaultkicks.testsupport.SyncAsyncTestConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@Import(SyncAsyncTestConfig.class)
 @DisplayName("Checkout endpoints")
 class CheckoutControllerIntegrationTest {
 
@@ -56,30 +65,38 @@ class CheckoutControllerIntegrationTest {
     @Autowired
     private AddressRepository addressRepository;
 
+    @Autowired
+    private NotificationLogRepository notificationLogRepository;
+
+    @Autowired
+    private SizeVariantRepository sizeVariantRepository;
+
     private Cookie loginAsCustomer() throws Exception {
         return loginAsCustomerWithEmail("checkout-test@vk.com");
     }
 
     private Cookie loginAsCustomerWithEmail(String email) throws Exception {
-        User customer = User.builder()
-                .email(email)
-                .passwordHash(passwordEncoder.encode("MyP@ssw0rd!"))
-                .role(UserRole.CUSTOMER)
-                .firstName("Checkout")
-                .lastName("Tester")
-                .active(true)
-                .build();
-        try {
-            Field idField = User.class.getSuperclass().getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(customer, UUID.randomUUID());
-            Field createdAtField = User.class.getSuperclass().getDeclaredField("createdAt");
-            createdAtField.setAccessible(true);
-            createdAtField.set(customer, LocalDateTime.now());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        if (userRepository.findByEmail(email).isEmpty()) {
+            User customer = User.builder()
+                    .email(email)
+                    .passwordHash(passwordEncoder.encode("MyP@ssw0rd!"))
+                    .role(UserRole.CUSTOMER)
+                    .firstName("Checkout")
+                    .lastName("Tester")
+                    .active(true)
+                    .build();
+            try {
+                Field idField = User.class.getSuperclass().getDeclaredField("id");
+                idField.setAccessible(true);
+                idField.set(customer, UUID.randomUUID());
+                Field createdAtField = User.class.getSuperclass().getDeclaredField("createdAt");
+                createdAtField.setAccessible(true);
+                createdAtField.set(customer, LocalDateTime.now());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+            userRepository.save(customer);
         }
-        userRepository.save(customer);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -91,15 +108,19 @@ class CheckoutControllerIntegrationTest {
     }
 
     private UUID persistAddressForCheckoutUser() {
-        User u = userRepository.findByEmail("checkout-test@vk.com").orElseThrow();
+        return persistAddress("checkout-test@vk.com", "Cebu City", "Cebu");
+    }
+
+    private UUID persistAddress(String ownerEmail, String city, String province) {
+        User u = userRepository.findByEmail(ownerEmail).orElseThrow();
         Address a = Address.builder()
                 .user(u)
                 .recipientName("Test Recipient")
                 .phone("+639171234567")
                 .addressLine1("123 Test St")
-                .city("Quezon City")
-                .province("NCR")
-                .zipCode("1100")
+                .city(city)
+                .province(province)
+                .zipCode("6000")
                 .country("PH")
                 .isDefault(true)
                 .build();
@@ -427,5 +448,99 @@ class CheckoutControllerIntegrationTest {
                         .content(validCheckoutBody(otherAddressId)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-17: Tier B Carcar — ₱100 flat shipping adds to total")
+    void initiate_tierB_carcar_flat100() throws Exception {
+        UUID variantUuid = UUID.fromString(VERIFIED_VARIANT_ID);
+        SizeVariant v = sizeVariantRepository.findById(variantUuid).orElseThrow();
+        BigDecimal savedOverride = v.getPriceOverride();
+        v.setPriceOverride(new BigDecimal("2000.00"));
+        sizeVariantRepository.saveAndFlush(v);
+        try {
+            Cookie session = loginAsCustomer();
+            addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+            UUID aid = persistAddress("checkout-test@vk.com", "Carcar", "Cebu");
+            mockMvc.perform(post("/api/checkout/initiate")
+                            .cookie(session)
+                            .header("Idempotency-Key", UUID.randomUUID().toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(validCheckoutBody(aid)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.totalAmount").value(2100.00));
+        } finally {
+            v.setPriceOverride(savedOverride);
+            sizeVariantRepository.saveAndFlush(v);
+        }
+    }
+
+    @Test
+    @DisplayName("TC-CHK-18: Tier C non-Cebu province — 400 UNSUPPORTED_SHIPPING_REGION")
+    void initiate_tierC_bohol_rejected() throws Exception {
+        Cookie session = loginAsCustomer();
+        addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+        UUID aid = persistAddress("checkout-test@vk.com", "Tagbilaran", "Bohol");
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCheckoutBody(aid)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("UNSUPPORTED_SHIPPING_REGION"));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-19: Carcar + subtotal ≥ ₱5k — free shipping via threshold")
+    void initiate_tierB_thresholdFreesShipping() throws Exception {
+        Cookie session = loginAsCustomer();
+        addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+        UUID aid = persistAddress("checkout-test@vk.com", "Carcar", "Cebu");
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCheckoutBody(aid)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalAmount").value(8500.00));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-20: POST quote-shipping — Cebu City tier FREE_CITY")
+    void quoteShipping_cebuCity() throws Exception {
+        Cookie session = loginAsCustomer();
+        addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+        UUID aid = persistAddress("checkout-test@vk.com", "Cebu City", "Cebu");
+        mockMvc.perform(post("/api/checkout/quote-shipping")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"addressId\":\"" + aid + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tier").value("FREE_CITY"))
+                .andExpect(jsonPath("$.shippingFee").value(0));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("TC-CHK-21: successful pay creates ORDER_CONFIRMATION notification log")
+    void payOrder_createsOrderConfirmationNotificationLog() throws Exception {
+        Cookie session = loginAsCustomer();
+        addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+        UUID aid = persistAddressForCheckoutUser();
+        MvcResult initiate = mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCheckoutBody(aid)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String orderId = objectMapper.readTree(initiate.getResponse().getContentAsString())
+                .get("orderId").asText();
+
+        long logsBefore = notificationLogRepository.count();
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+                .andExpect(status().isOk());
+
+        assertThat(notificationLogRepository.count()).isEqualTo(logsBefore + 1);
     }
 }

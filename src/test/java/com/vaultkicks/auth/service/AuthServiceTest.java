@@ -4,6 +4,7 @@ import com.vaultkicks.auth.dto.RegisterRequest;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.mapper.UserMapper;
 import com.vaultkicks.auth.repository.UserRepository;
+import com.vaultkicks.notification.service.EmailNotificationService;
 import com.vaultkicks.common.enums.UserRole;
 import com.vaultkicks.common.exception.EmailAlreadyExistsException;
 import com.vaultkicks.common.exception.WeakPasswordException;
@@ -42,7 +43,8 @@ class AuthServiceTest {
     void setUp() {
         // Use real BCrypt (not mocked) so we can verify hash format.
         passwordEncoder = new BCryptPasswordEncoder(12);
-        authService = new AuthService(userRepository, passwordEncoder, userMapper);
+        EmailNotificationService emailNotificationService = org.mockito.Mockito.mock(EmailNotificationService.class);
+        authService = new AuthService(userRepository, passwordEncoder, userMapper, emailNotificationService);
     }
 
     @Test
