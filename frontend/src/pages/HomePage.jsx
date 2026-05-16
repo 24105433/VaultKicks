@@ -159,18 +159,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="border-t border-cream-border bg-white py-6 px-4 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center space-y-1">
-          <p className="text-sm text-ink-soft">
-            VaultKicks · USC Computer Engineering Capstone · 2026
-          </p>
-          <p className="text-xs text-ink-soft">
-            Brand logos are property of their respective owners. Used for demonstration purposes only.
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }
