@@ -13,6 +13,7 @@ export default function ProfilePage() {
   const [signingOut, setSigningOut] = useState(false);
   const [searchParams] = useSearchParams();
   const fromCheckout = searchParams.get('reason') === 'checkout';
+  const checkoutMode = searchParams.get('checkoutMode');
 
   const [hasAddresses, setHasAddresses] = useState(null);
 
@@ -66,7 +67,9 @@ export default function ProfilePage() {
             <p className="text-sm text-success">Address added — you can continue to checkout.</p>
             <button
               type="button"
-              onClick={() => navigate('/checkout')}
+              onClick={() =>
+                navigate(checkoutMode === 'buynow' ? '/checkout?mode=buynow' : '/checkout')
+              }
               className="btn-primary !px-4 !py-2 text-sm"
             >
               Continue to checkout

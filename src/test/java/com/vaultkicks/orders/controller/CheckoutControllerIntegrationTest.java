@@ -37,6 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CheckoutControllerIntegrationTest {
 
     private static final String VERIFIED_VARIANT_ID = "a1000001-1111-1111-1111-111111111102"; // AJ1 US 9
+    /** Another in-stock AJ1 Chicago size (cart tests use US 9; express line can use US 8). */
+    private static final String AJ1_US8_VARIANT_ID = "a1000001-1111-1111-1111-111111111101";
     private static final String PENDING_VARIANT_ID = "a4000004-4444-4444-4444-444444444401";  // Dunk Panda US 9
 
     @Autowired
@@ -310,6 +312,79 @@ class CheckoutControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.totalItemCount").value(0));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-14: express initiate does not remove other cart lines; pay removes only ordered SKUs")
+    void expressCheckout_preservesOtherCartLinesThroughPay() throws Exception {
+        Cookie session = loginAsCustomer();
+        addItemToCart(session, VERIFIED_VARIANT_ID, 1);
+        addItemToCart(session, AJ1_US8_VARIANT_ID, 1);
+        UUID aid = persistAddressForCheckoutUser();
+
+        String initiateBody = String.format(
+                "{\"addressId\":\"%s\",\"items\":[{\"variantId\":\"%s\",\"quantity\":1}]}",
+                aid, AJ1_US8_VARIANT_ID);
+
+        MvcResult initiated = mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(initiateBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String orderId = objectMapper.readTree(initiated.getResponse().getContentAsString())
+                .get("orderId").asText();
+
+        mockMvc.perform(get("/api/cart").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalItemCount").value(2));
+
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("PAID"));
+
+        mockMvc.perform(get("/api/cart").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.totalItemCount").value(1))
+                .andExpect(jsonPath("$.items[0].sizeVariantId").value(VERIFIED_VARIANT_ID));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-15: initiate with empty items array returns 400")
+    void initiate_emptyItemsArray_returns400() throws Exception {
+        Cookie session = loginAsCustomer();
+        UUID aid = persistAddressForCheckoutUser();
+        String body = String.format("{\"addressId\":\"%s\",\"items\":[]}", aid);
+
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-16: express checkout requires matching lines in saved cart")
+    void expressCheckout_requiresCartLinesForItems() throws Exception {
+        Cookie session = loginAsCustomer();
+        UUID aid = persistAddressForCheckoutUser();
+
+        String body = String.format(
+                "{\"addressId\":\"%s\",\"items\":[{\"variantId\":\"%s\",\"quantity\":1}]}",
+                aid, VERIFIED_VARIANT_ID);
+
+        mockMvc.perform(post("/api/checkout/initiate")
+                        .cookie(session)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("EMPTY_CART"));
     }
 
     @Test

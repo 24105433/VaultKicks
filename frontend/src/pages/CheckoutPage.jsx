@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
 import { listAddresses } from '../api/addresses.js';
@@ -27,12 +27,28 @@ function CheckoutErrorBanner({ message, onDismiss }) {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isBuyNowMode = searchParams.get('mode') === 'buynow';
+  const buyNowVariantIdRaw = searchParams.get('variantId');
+  const buyNowVariantId =
+    buyNowVariantIdRaw != null && buyNowVariantIdRaw.trim() !== ''
+      ? buyNowVariantIdRaw.trim()
+      : null;
+
   const authStatus = useAuthStore((s) => s.status);
   const cartLoaded = useCartStore((s) => s.loaded);
   const cartLoading = useCartStore((s) => s.loading);
   const items = useCartStore((s) => s.items);
   const totalPrice = useCartStore((s) => s.totalPrice);
   const loadCart = useCartStore((s) => s.load);
+
+  const buyNowCartLine = useMemo(() => {
+    if (!isBuyNowMode || !buyNowVariantId) return null;
+    return items.find((i) => i.sizeVariantId === buyNowVariantId) ?? null;
+  }, [isBuyNowMode, buyNowVariantId, items]);
+
+  const expressCheckoutActive =
+    isBuyNowMode && buyNowVariantId != null && buyNowCartLine != null;
 
   const [addresses, setAddresses] = useState([]);
   const [addressesLoading, setAddressesLoading] = useState(true);
@@ -43,6 +59,13 @@ export default function CheckoutPage() {
   const [activeOrderId, setActiveOrderId] = useState(null);
   const [orderSnapshot, setOrderSnapshot] = useState(null);
   const [checkoutTotal, setCheckoutTotal] = useState(null);
+
+  const buyNowNotFound =
+    isBuyNowMode &&
+    !activeOrderId &&
+    cartLoaded &&
+    !addressesLoading &&
+    (buyNowVariantId == null || buyNowCartLine == null);
 
   const loadAddresses = useCallback(async () => {
     setAddressesLoading(true);
@@ -83,6 +106,17 @@ export default function CheckoutPage() {
   }, [activeOrderId, items.length]);
 
   const summaryLines = useMemo(() => {
+    if (expressCheckoutActive && buyNowCartLine) {
+      return [{
+        key: buyNowCartLine.id,
+        brand: buyNowCartLine.productBrand,
+        model: buyNowCartLine.productModel,
+        colorway: buyNowCartLine.productColorway,
+        size: buyNowCartLine.sizeLabel,
+        quantity: buyNowCartLine.quantity,
+        lineTotal: buyNowCartLine.lineTotal,
+      }];
+    }
     if (items.length > 0) {
       return items.map((item) => ({
         key: item.id,
@@ -105,14 +139,17 @@ export default function CheckoutPage() {
       quantity: it.quantity,
       lineTotal: it.lineTotal,
     }));
-  }, [items, orderSnapshot]);
+  }, [expressCheckoutActive, buyNowCartLine, items, orderSnapshot]);
 
   const displayTotal = useMemo(() => {
+    if (expressCheckoutActive && buyNowCartLine) {
+      return buyNowCartLine.lineTotal;
+    }
     if (items.length > 0) return totalPrice;
     if (checkoutTotal != null) return checkoutTotal;
     if (orderSnapshot?.totalAmount != null) return Number(orderSnapshot.totalAmount);
     return totalPrice;
-  }, [items.length, orderSnapshot, checkoutTotal, totalPrice]);
+  }, [expressCheckoutActive, buyNowCartLine, items.length, orderSnapshot, checkoutTotal, totalPrice]);
 
   const mapApiErrorToBanner = (e) => {
     if (!e || typeof e !== 'object') {
@@ -121,7 +158,13 @@ export default function CheckoutPage() {
     const status = e.status;
     const code = e.errorCode;
     if (status === 401) {
-      navigate('/login?redirect=/checkout', { replace: true });
+      let path = '/checkout';
+      if (isBuyNowMode) {
+        const qs = new URLSearchParams({ mode: 'buynow' });
+        if (buyNowVariantId) qs.set('variantId', buyNowVariantId);
+        path = `/checkout?${qs.toString()}`;
+      }
+      navigate(`/login?redirect=${encodeURIComponent(path)}`, { replace: true });
       return null;
     }
     if (status === 400 && code === 'VALIDATION_FAILED') {
@@ -138,7 +181,10 @@ export default function CheckoutPage() {
       return (
         <span>
           One or more items are no longer in stock. Return to{' '}
-          <Link to="/cart" className="font-medium underline">cart</Link>.
+          <Link to={isBuyNowMode ? '/' : '/cart'} className="font-medium underline">
+            {isBuyNowMode ? 'catalog' : 'cart'}
+          </Link>
+          .
         </span>
       );
     }
@@ -205,7 +251,14 @@ export default function CheckoutPage() {
     setPlacing(true);
     let newOrderId = null;
     try {
-      const init = await initiateCheckout({ addressId: selectedAddressId });
+      const initBody = { addressId: selectedAddressId };
+      if (expressCheckoutActive && buyNowCartLine && buyNowVariantId) {
+        initBody.items = [{
+          variantId: buyNowVariantId,
+          quantity: buyNowCartLine.quantity,
+        }];
+      }
+      const init = await initiateCheckout(initBody);
       newOrderId = init.orderId;
       setActiveOrderId(init.orderId);
       setCheckoutTotal(Number(init.totalAmount));
@@ -232,7 +285,19 @@ export default function CheckoutPage() {
     return <p className="text-ink-soft">Loading checkout…</p>;
   }
 
-  if (items.length === 0 && !activeOrderId) {
+  if (buyNowNotFound) {
+    return (
+      <div className="max-w-2xl mx-auto py-4">
+        <h1 className="text-3xl font-bold mb-6 text-ink">Express checkout</h1>
+        <p className="text-ink-soft mb-6">
+          We couldn&apos;t find that item in your cart. Return to catalog.
+        </p>
+        <Link to="/" className="btn-primary inline-flex">Back to catalog</Link>
+      </div>
+    );
+  }
+
+  if (!isBuyNowMode && items.length === 0 && !activeOrderId) {
     return <Navigate to="/cart" replace />;
   }
 
@@ -245,7 +310,9 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-4">
-      <h1 className="text-3xl font-bold mb-6 text-ink">Checkout</h1>
+      <h1 className="text-3xl font-bold mb-6 text-ink">
+        {expressCheckoutActive ? 'Buy Now — Express checkout' : 'Checkout'}
+      </h1>
 
       {banner && (
         <CheckoutErrorBanner
@@ -254,7 +321,7 @@ export default function CheckoutPage() {
         />
       )}
 
-      {activeOrderId && items.length === 0 && (
+      {activeOrderId && items.length === 0 && !isBuyNowMode && (
         <p className="text-sm text-ink-soft mb-4">
           Your cart was cleared for this order. Complete payment below, or{' '}
           <Link to="/orders" className="text-teal hover:underline">view your orders</Link>.
@@ -264,9 +331,11 @@ export default function CheckoutPage() {
       <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
           <h2 className="font-semibold text-lg text-ink">Order summary</h2>
-          <Link to="/cart" className="text-sm text-teal hover:text-teal-dark hover:underline font-medium">
-            Edit cart
-          </Link>
+          {!isBuyNowMode && (
+            <Link to="/cart" className="text-sm text-teal hover:text-teal-dark hover:underline font-medium">
+              Edit cart
+            </Link>
+          )}
         </div>
         {summaryLines.length === 0 ? (
           <p className="text-sm text-ink-soft">Loading line items…</p>
@@ -309,7 +378,10 @@ export default function CheckoutPage() {
             <p className="text-sm text-ink-soft mb-4">
               Add a shipping address before checking out.
             </p>
-            <Link to="/profile#saved-addresses" className="btn-secondary inline-flex">
+            <Link
+              to={isBuyNowMode ? '/profile?reason=checkout&checkoutMode=buynow#saved-addresses' : '/profile#saved-addresses'}
+              className="btn-secondary inline-flex"
+            >
               Add address in profile
             </Link>
           </div>
@@ -363,8 +435,11 @@ export default function CheckoutPage() {
         </button>
       )}
 
-      <Link to="/cart" className="block text-center text-sm text-ink-soft hover:text-ink mt-6">
-        ← Back to cart
+      <Link
+        to={isBuyNowMode ? '/' : '/cart'}
+        className="block text-center text-sm text-ink-soft hover:text-ink mt-6"
+      >
+        {isBuyNowMode ? '← Back to catalog' : '← Back to cart'}
       </Link>
     </div>
   );

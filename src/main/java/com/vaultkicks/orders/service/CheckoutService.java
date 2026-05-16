@@ -12,11 +12,14 @@ import com.vaultkicks.catalog.repository.SizeVariantRepository;
 import com.vaultkicks.common.enums.OrderStatus;
 import com.vaultkicks.common.enums.PaymentStatus;
 import com.vaultkicks.common.enums.ReservationStatus;
+import com.vaultkicks.common.exception.BusinessException;
 import com.vaultkicks.common.exception.EmptyCartException;
 import com.vaultkicks.common.exception.IdempotencyConflictException;
 import com.vaultkicks.common.exception.InsufficientStockException;
 import com.vaultkicks.common.exception.OrderNotPayableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
+import com.vaultkicks.orders.dto.CheckoutLineRequest;
+import com.vaultkicks.orders.dto.InitiateCheckoutRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutResponse;
 import com.vaultkicks.orders.dto.PayOrderResponse;
 import com.vaultkicks.orders.entity.Order;
@@ -35,8 +38,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -70,11 +77,16 @@ public class CheckoutService {
     private final MockPaymentService paymentService;
 
     /**
-     * Customer initiates checkout. Reserves stock, creates a PENDING_PAYMENT order,
-     * clears the cart. Idempotent on (idempotencyKey).
+     * Customer initiates checkout. Reserves stock, creates a PENDING_PAYMENT order.
+     * Idempotent on (idempotencyKey).
+     *
+     * <p>Cart checkout: uses saved cart lines, then clears the cart on initiate (existing behavior).
+     * Express checkout: when {@code request.items()} is non-null and non-empty, builds the order
+     * from those lines only; cart lines must exist with sufficient quantity. The cart is not
+     * modified on initiate — matching lines are removed when the order becomes {@link OrderStatus#PAID}.
      */
     public InitiateCheckoutResponse initiateCheckout(
-            String userEmail, UUID idempotencyKey, UUID addressId) {
+            String userEmail, UUID idempotencyKey, InitiateCheckoutRequest request) {
         User user = loadUser(userEmail);
 
         // Idempotency check FIRST — before any locks.
@@ -92,19 +104,62 @@ public class CheckoutService {
             return toInitiateResponse(existingOrder);
         }
 
+        List<CheckoutLineRequest> expressLines = request.items();
+        if (expressLines != null && expressLines.isEmpty()) {
+            throw new BusinessException(
+                    "VALIDATION_FAILED",
+                    "items, if provided, must include at least one line");
+        }
+        boolean expressCheckout = expressLines != null && !expressLines.isEmpty();
+
+        UUID addressId = request.addressId();
         Address address = addressService.requireOwnedAddress(userEmail, addressId);
         String shippingAddressSnapshot = AddressService.formatSnapshot(address);
 
-        // Load cart (with items + variants eagerly — see CartRepository @EntityGraph).
-        Cart cart = cartRepository.findByUserId(user.getId())
-                .orElseThrow(EmptyCartException::new);
-        if (cart.getItems().isEmpty()) {
-            throw new EmptyCartException();
+        final List<Map.Entry<UUID, Integer>> linesToReserve = new ArrayList<>();
+        Cart cart = null;
+
+        if (expressCheckout) {
+            Map<UUID, Integer> merged = new LinkedHashMap<>();
+            for (CheckoutLineRequest line : expressLines) {
+                merged.merge(line.variantId(), line.quantity(), Integer::sum);
+            }
+
+            Cart expressCart = cartRepository.findByUserId(user.getId())
+                    .orElseThrow(EmptyCartException::new);
+            if (expressCart.getItems().isEmpty()) {
+                throw new EmptyCartException();
+            }
+            Map<UUID, Integer> cartQtyByVariant = new HashMap<>();
+            for (CartItem ci : expressCart.getItems()) {
+                cartQtyByVariant.merge(ci.getSizeVariant().getId(), ci.getQuantity(), Integer::sum);
+            }
+            for (Map.Entry<UUID, Integer> need : merged.entrySet()) {
+                int have = cartQtyByVariant.getOrDefault(need.getKey(), 0);
+                if (have < need.getValue()) {
+                    throw new BusinessException(
+                            "VALIDATION_FAILED",
+                            "Express checkout quantities must be present in your cart");
+                }
+            }
+
+            for (Map.Entry<UUID, Integer> e : merged.entrySet()) {
+                linesToReserve.add(e);
+            }
+        } else {
+            cart = cartRepository.findByUserId(user.getId())
+                    .orElseThrow(EmptyCartException::new);
+            if (cart.getItems().isEmpty()) {
+                throw new EmptyCartException();
+            }
+            for (CartItem cartItem : cart.getItems()) {
+                linesToReserve.add(Map.entry(
+                        cartItem.getSizeVariant().getId(),
+                        cartItem.getQuantity()));
+            }
         }
 
-        // Reserve stock for every cart item. Lock variants one at a time.
-        // The lock ordering is whatever the cart iterator gives us — for richer
-        // deadlock prevention later, we'd sort by variant ID. Not needed at this scale.
+        // Reserve stock for every line. Lock variants one at a time.
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expiresAt = now.plusMinutes(RESERVATION_TTL_MINUTES);
 
@@ -122,9 +177,9 @@ public class CheckoutService {
         BigDecimal runningTotal = BigDecimal.ZERO;
         List<InsufficientStockException.StockProblem> problems = new ArrayList<>();
 
-        for (CartItem cartItem : cart.getItems()) {
-            UUID variantId = cartItem.getSizeVariant().getId();
-            int requested = cartItem.getQuantity();
+        for (Map.Entry<UUID, Integer> line : linesToReserve) {
+            UUID variantId = line.getKey();
+            int requested = line.getValue();
 
             // Acquire pessimistic lock on the variant row.
             SizeVariant variant = sizeVariantRepository.findByIdForUpdate(variantId)
@@ -206,12 +261,13 @@ public class CheckoutService {
             return toInitiateResponse(saved);
         }
 
-        // Clear the cart.
-        cart.getItems().clear();
-        cartRepository.save(cart);
+        if (!expressCheckout) {
+            cart.getItems().clear();
+            cartRepository.save(cart);
+        }
 
-        log.info("Checkout initiated [user={}, orderId={}, total={}, items={}]",
-                userEmail, saved.getId(), runningTotal, saved.getItems().size());
+        log.info("Checkout initiated [user={}, orderId={}, total={}, items={}, express={}]",
+                userEmail, saved.getId(), runningTotal, saved.getItems().size(), expressCheckout);
 
         return toInitiateResponse(saved);
     }
@@ -284,6 +340,7 @@ public class CheckoutService {
             order.setStatus(OrderStatus.PAID);
             order.setPaidAt(LocalDateTime.now());
             orderRepository.save(order);
+            removeOrderedItemsFromCart(order);
             log.info("Order PAID [orderId={}, txId={}]", order.getId(), result.transactionId());
             return new PayOrderResponse(
                     order.getId(),
@@ -318,6 +375,45 @@ public class CheckoutService {
     }
 
     // ---------- Helpers ----------
+
+    /**
+     * Removes cart lines matching this order's items (variant + quantity). Full-cart checkout
+     * already cleared the cart on initiate, so this typically no-ops there. Express checkout
+     * removes only the purchased SKUs so other cart lines remain.
+     */
+    private void removeOrderedItemsFromCart(Order order) {
+        User owner = order.getUser();
+        Map<UUID, Integer> toRemove = new LinkedHashMap<>();
+        for (OrderItem oi : order.getItems()) {
+            toRemove.merge(oi.getSizeVariant().getId(), oi.getQuantity(), Integer::sum);
+        }
+
+        Cart cart = cartRepository.findByUserId(owner.getId()).orElse(null);
+        if (cart == null || cart.getItems().isEmpty() || toRemove.isEmpty()) {
+            return;
+        }
+
+        for (Map.Entry<UUID, Integer> entry : toRemove.entrySet()) {
+            UUID variantId = entry.getKey();
+            int remaining = entry.getValue();
+            Iterator<CartItem> it = cart.getItems().iterator();
+            while (it.hasNext() && remaining > 0) {
+                CartItem ci = it.next();
+                if (!ci.getSizeVariant().getId().equals(variantId)) {
+                    continue;
+                }
+                int q = ci.getQuantity();
+                if (q <= remaining) {
+                    remaining -= q;
+                    it.remove();
+                } else {
+                    ci.setQuantity(q - remaining);
+                    remaining = 0;
+                }
+            }
+        }
+        cartRepository.save(cart);
+    }
 
     private void failOrderDueToExpiry(Order order) {
         // For any reservations still ACTIVE on this order (even if some already expired),

@@ -12,14 +12,20 @@ function newIdempotencyKey() {
 }
 
 /**
- * POST /api/checkout/initiate — creates PENDING_PAYMENT order (clears cart server-side).
+ * POST /api/checkout/initiate — creates PENDING_PAYMENT order.
+ * Without `items`: uses saved cart server-side and clears it after initiate.
+ * With `items`: express checkout from those lines only; saved cart is unchanged.
  * Sends a fresh Idempotency-Key on each call.
  */
-export function initiateCheckout({ addressId }) {
+export function initiateCheckout({ addressId, items }) {
   const idempotencyKey = newIdempotencyKey();
+  const body = { addressId };
+  if (items != null && items.length > 0) {
+    body.items = items;
+  }
   return api.post(
     '/checkout/initiate',
-    { addressId },
+    body,
     { headers: { 'Idempotency-Key': idempotencyKey } },
   );
 }

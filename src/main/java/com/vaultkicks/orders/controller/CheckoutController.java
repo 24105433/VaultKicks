@@ -36,7 +36,7 @@ public class CheckoutController {
         InitiateCheckoutResponse response = checkoutService.initiateCheckout(
                 authentication.getName(),
                 idempotencyKey,
-                request.addressId());
+                request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

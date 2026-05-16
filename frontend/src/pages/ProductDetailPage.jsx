@@ -27,7 +27,7 @@ export default function ProductDetailPage() {
   const [selectedColorwayId, setSelectedColorwayId] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
-  /** null | 'cart' while add-to-cart request in flight; 'buy' while buy-now request in flight */
+  /** null | 'cart' | 'buy' while a cart mutation is in flight */
   const [pendingAction, setPendingAction] = useState(null);
   const [addedToCartBanner, setAddedToCartBanner] = useState(false);
   const [addError, setAddError] = useState(null);
@@ -90,7 +90,7 @@ export default function ProductDetailPage() {
     setAddError(null);
   };
 
-  const runAddForUser = async (mode) => {
+  const runAddToCartForUser = async () => {
     if (!selectedVariantId || pendingAction) return;
 
     if (authStatus !== 'authenticated') {
@@ -98,15 +98,11 @@ export default function ProductDetailPage() {
       return;
     }
 
-    setPendingAction(mode);
+    setPendingAction('cart');
     setAddError(null);
     try {
       await addToCart(selectedVariantId, 1);
-      if (mode === 'cart') {
-        setAddedToCartBanner(true);
-      } else {
-        navigate('/checkout');
-      }
+      setAddedToCartBanner(true);
     } catch (e) {
       setAddError(e.message || 'Failed to add to cart');
     } finally {
@@ -115,11 +111,7 @@ export default function ProductDetailPage() {
   };
 
   const handleAddToCart = () => {
-    void runAddForUser('cart');
-  };
-
-  const handleBuyNow = () => {
-    void runAddForUser('buy');
+    void runAddToCartForUser();
   };
 
   if (loading) return <ProductDetailSkeleton />;
@@ -164,6 +156,26 @@ export default function ProductDetailPage() {
   const sortedVariants = [...(selectedColorway.sizeVariants || [])].sort((a, b) =>
     a.sizeLabel.localeCompare(b.sizeLabel, undefined, { numeric: true })
   );
+
+  const handleBuyNow = async () => {
+    if (!selectedVariantId || pendingAction) return;
+
+    if (authStatus !== 'authenticated') {
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+
+    setPendingAction('buy');
+    setAddError(null);
+    try {
+      await addToCart(selectedVariantId, 1);
+      navigate(`/checkout?mode=buynow&variantId=${encodeURIComponent(selectedVariantId)}`);
+    } catch (e) {
+      setAddError(e.message || 'Failed to add to cart');
+    } finally {
+      setPendingAction(null);
+    }
+  };
 
   const selectedVariant = sortedVariants.find((v) => v.id === selectedVariantId);
   const displayPrice = selectedVariant?.effectivePrice ?? selectedColorway.basePrice;
@@ -330,7 +342,7 @@ export default function ProductDetailPage() {
             </button>
             <button
               type="button"
-              onClick={handleBuyNow}
+              onClick={() => void handleBuyNow()}
               disabled={actionsDisabled}
               className="btn-primary w-full min-h-[2.75rem]"
             >

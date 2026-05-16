@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ProductDetailPage from '../ProductDetailPage.jsx';
 import { getProduct } from '../../api/catalog.js';
 import { formatPeso } from '../../utils/formatters.js';
@@ -108,12 +108,17 @@ function buildCartAddResponse(sizeVariantId) {
   };
 }
 
+function CheckoutStub() {
+  const { search } = useLocation();
+  return <div data-testid="checkout-stub" data-search={search}>Checkout</div>;
+}
+
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/products/:id" element={<ProductDetailPage />} />
-        <Route path="/checkout" element={<div data-testid="checkout-stub">Checkout</div>} />
+        <Route path="/checkout" element={<CheckoutStub />} />
       </Routes>
     </MemoryRouter>
   );
@@ -227,7 +232,7 @@ describe('ProductDetailPage add to cart and Buy Now (F12.1)', () => {
     expect(screen.queryByTestId('checkout-stub')).not.toBeInTheDocument();
   });
 
-  it('Buy Now calls add API and navigates to checkout', async () => {
+  it('Buy Now calls add API, navigates to express checkout URL with variantId, and does not show added banner', async () => {
     const user = userEvent.setup();
     vi.mocked(getProduct).mockResolvedValue(buildSingleColorwayProduct());
     renderAt(`/products/${PRODUCT_ID}`);
@@ -239,7 +244,11 @@ describe('ProductDetailPage add to cart and Buy Now (F12.1)', () => {
     await waitFor(() => {
       expect(mockAdd).toHaveBeenCalledWith(VARIANT_CHI_9, 1);
     });
-    expect(await screen.findByTestId('checkout-stub')).toBeInTheDocument();
+    const stub = await screen.findByTestId('checkout-stub');
+    expect(stub).toHaveAttribute(
+      'data-search',
+      `?mode=buynow&variantId=${VARIANT_CHI_9}`,
+    );
     expect(screen.queryByTestId('added-to-cart-banner')).not.toBeInTheDocument();
   });
 });

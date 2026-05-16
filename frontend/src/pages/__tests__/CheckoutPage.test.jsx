@@ -50,10 +50,12 @@ vi.mock('../../api/orders.js', () => ({
 }));
 
 const ORDER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const VARIANT_MAIN = 'variant-aj1';
+const VARIANT_EXPRESS = 'express-v1';
 
-function renderCheckout() {
+function renderCheckout(initialPath = '/checkout') {
   return render(
-    <MemoryRouter initialEntries={['/checkout']}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders/:orderId" element={<div>Order page</div>} />
@@ -71,6 +73,7 @@ describe('CheckoutPage (F12)', () => {
     cartMock.items = [
       {
         id: 'line-1',
+        sizeVariantId: VARIANT_MAIN,
         productId: 'p1',
         productBrand: 'Nike',
         productModel: 'Air Jordan 1',
@@ -106,6 +109,59 @@ describe('CheckoutPage (F12)', () => {
     renderCheckout();
     expect(await screen.findByText('Air Jordan 1')).toBeInTheDocument();
     expect(screen.getByText(/Chicago/)).toBeInTheDocument();
+  });
+
+  it('regular checkout shows all cart items when multiple lines exist (no mode param)', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    cartMock.items = [
+      {
+        id: 'line-1',
+        sizeVariantId: 'v-a',
+        productId: 'p1',
+        productBrand: 'Nike',
+        productModel: 'Alpha Shoe',
+        productColorway: 'Red',
+        sizeLabel: '8',
+        quantity: 1,
+        unitPrice: 5000,
+        lineTotal: 5000,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+      {
+        id: 'line-2',
+        sizeVariantId: 'v-b',
+        productId: 'p2',
+        productBrand: 'Puma',
+        productModel: 'Beta Shoe',
+        productColorway: 'Blue',
+        sizeLabel: '10',
+        quantity: 1,
+        unitPrice: 6000,
+        lineTotal: 6000,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalPrice = 11000;
+    renderCheckout('/checkout');
+    expect(await screen.findByText('Alpha Shoe')).toBeInTheDocument();
+    expect(screen.getByText('Beta Shoe')).toBeInTheDocument();
   });
 
   it('pre-selects default address when user has two addresses', async () => {
@@ -187,6 +243,179 @@ describe('CheckoutPage (F12)', () => {
     });
     expect(checkoutApi.initiateCheckout).toHaveBeenCalledWith({ addressId: 'addr-1' });
     expect(checkoutApi.payOrder).toHaveBeenCalledWith(ORDER_ID);
+  });
+
+  it('buy-now mode shows only the line matching variantId in the URL', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    cartMock.items = [
+      {
+        id: 'line-1',
+        sizeVariantId: VARIANT_MAIN,
+        productId: 'p1',
+        productBrand: 'Nike',
+        productModel: 'Cart Only Shoe',
+        productColorway: 'Red',
+        sizeLabel: '8',
+        quantity: 1,
+        unitPrice: 9999,
+        lineTotal: 9999,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+      {
+        id: 'line-2',
+        sizeVariantId: VARIANT_EXPRESS,
+        productId: 'p2',
+        productBrand: 'Adidas',
+        productModel: 'Express Model Only',
+        productColorway: 'Slate',
+        sizeLabel: '11',
+        quantity: 1,
+        unitPrice: 7777,
+        lineTotal: 7777,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalPrice = cartMock.items.reduce((s, i) => s + i.lineTotal, 0);
+    renderCheckout(`/checkout?mode=buynow&variantId=${VARIANT_EXPRESS}`);
+    expect(await screen.findByText('Express Model Only')).toBeInTheDocument();
+    expect(screen.queryByText('Cart Only Shoe')).not.toBeInTheDocument();
+  });
+
+  it('buy-now mode with missing cart line shows not-found message and no Place Order', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    renderCheckout('/checkout?mode=buynow&variantId=not-in-cart-variant');
+    expect(await screen.findByText(/couldn.*t find that item in your cart/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /place order/i })).not.toBeInTheDocument();
+  });
+
+  it('buy-now mode hides Edit cart link', async () => {
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    cartMock.items = [
+      {
+        id: 'line-2',
+        sizeVariantId: VARIANT_EXPRESS,
+        productId: 'p2',
+        productBrand: 'Adidas',
+        productModel: 'Express Model Only',
+        productColorway: 'Slate',
+        sizeLabel: '11',
+        quantity: 1,
+        unitPrice: 7777,
+        lineTotal: 7777,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalPrice = 7777;
+    renderCheckout(`/checkout?mode=buynow&variantId=${VARIANT_EXPRESS}`);
+    await screen.findByText('Express Model Only');
+    expect(screen.queryByRole('link', { name: /edit cart/i })).not.toBeInTheDocument();
+  });
+
+  it('express initiates with items array from cart line', async () => {
+    const user = userEvent.setup();
+    vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+      {
+        id: 'addr-1',
+        recipientName: 'A',
+        phone: '1',
+        addressLine1: '1 St',
+        addressLine2: null,
+        city: 'QC',
+        province: 'NCR',
+        zipCode: '1100',
+        country: 'PH',
+        isDefault: true,
+      },
+    ]);
+    cartMock.items = [
+      {
+        id: 'line-2',
+        sizeVariantId: VARIANT_EXPRESS,
+        productId: 'p2',
+        productBrand: 'Adidas',
+        productModel: 'Express Model Only',
+        productColorway: 'Slate',
+        sizeLabel: '11',
+        quantity: 2,
+        unitPrice: 7777,
+        lineTotal: 15554,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalPrice = 15554;
+    vi.mocked(checkoutApi.initiateCheckout).mockResolvedValue({
+      orderId: ORDER_ID,
+      status: 'PENDING_PAYMENT',
+      totalAmount: 15554,
+      reservationExpiresAt: '2026-01-01T12:00:00',
+      idempotencyKey: 'ik',
+    });
+    vi.mocked(checkoutApi.payOrder).mockResolvedValue({
+      orderId: ORDER_ID,
+      orderStatus: 'PAID',
+      paymentStatus: 'SUCCEEDED',
+      mockTransactionId: 'tx-1',
+      errorCode: null,
+      amount: 15554,
+      paidAt: '2026-01-01T12:01:00',
+    });
+    renderCheckout(`/checkout?mode=buynow&variantId=${VARIANT_EXPRESS}`);
+    await screen.findByRole('button', { name: /place order/i });
+    await user.click(screen.getByRole('button', { name: /place order/i }));
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith(`/orders/${ORDER_ID}?placed=true`, { replace: false });
+    });
+    expect(checkoutApi.initiateCheckout).toHaveBeenCalledWith({
+      addressId: 'addr-1',
+      items: [{ variantId: VARIANT_EXPRESS, quantity: 2 }],
+    });
   });
 
   it('shows stock banner on 409 INSUFFICIENT_STOCK and does not navigate away', async () => {
