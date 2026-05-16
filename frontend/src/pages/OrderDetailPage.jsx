@@ -160,7 +160,7 @@ export default function OrderDetailPage() {
           </div>
           <button
             type="button"
-            onClick={() => navigate(`/checkout/payment/${order.id}`)}
+            onClick={() => navigate(`/checkout?orderId=${encodeURIComponent(order.id)}`)}
             className="btn-primary !px-4 !py-2 text-sm flex-shrink-0"
           >
             Continue payment
@@ -282,9 +282,29 @@ export default function OrderDetailPage() {
           <p className="text-sm text-ink-soft">No payment attempted yet.</p>
         )}
 
-        <div className="border-t border-cream-border mt-4 pt-4 flex justify-between font-semibold text-ink">
-          <span>Total</span>
-          <span className="text-lg">{formatPeso(order.totalAmount)}</span>
+        <div className="border-t border-cream-border mt-4 pt-4 space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Subtotal</span>
+            <span className="text-ink">
+              {formatPeso(
+                order.subtotalAmount != null
+                  ? order.subtotalAmount
+                  : order.items.reduce((s, it) => s + Number(it.lineTotal), 0),
+              )}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Shipping</span>
+            <span className="text-ink">
+              {order.shippingFee != null && Number(order.shippingFee) === 0
+                ? 'Free'
+                : formatPeso(order.shippingFee ?? 0)}
+            </span>
+          </div>
+          <div className="flex justify-between font-semibold text-ink pt-2 border-t border-cream-border">
+            <span>Total</span>
+            <span className="text-lg">{formatPeso(order.totalAmount)}</span>
+          </div>
         </div>
       </div>
     </div>

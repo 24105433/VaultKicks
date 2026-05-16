@@ -184,9 +184,29 @@ export default function AdminOrderDetailPage() {
           <p className="text-sm text-ink-soft">No payment attempted yet.</p>
         )}
 
-        <div className="border-t border-cream-border mt-4 pt-4 flex justify-between font-semibold">
-          <span>Total</span>
-          <span className="text-lg">{formatPeso(detail.totalAmount)}</span>
+        <div className="border-t border-cream-border mt-4 pt-4 space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Subtotal</span>
+            <span className="text-ink">
+              {formatPeso(
+                detail.subtotalAmount != null
+                  ? detail.subtotalAmount
+                  : detail.items.reduce((s, it) => s + Number(it.lineTotal), 0),
+              )}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink-soft">Shipping</span>
+            <span className="text-ink">
+              {detail.shippingFee != null && Number(detail.shippingFee) === 0
+                ? 'Free'
+                : formatPeso(detail.shippingFee ?? 0)}
+            </span>
+          </div>
+          <div className="flex justify-between font-semibold pt-2 border-t border-cream-border">
+            <span>Total</span>
+            <span className="text-lg">{formatPeso(detail.totalAmount)}</span>
+          </div>
         </div>
       </div>
     </div>

@@ -9,8 +9,6 @@ import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CartPage from './pages/CartPage.jsx';
-import CheckoutReviewPage from './pages/CheckoutReviewPage.jsx';
-import CheckoutPaymentPage from './pages/CheckoutPaymentPage.jsx';
 import CheckoutSuccessPage from './pages/CheckoutSuccessPage.jsx';
 import CheckoutFailedPage from './pages/CheckoutFailedPage.jsx';
 import CheckoutExpiredPage from './pages/CheckoutExpiredPage.jsx';
@@ -18,6 +16,9 @@ import OrdersPage from './pages/OrdersPage.jsx';
 import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
+import HowItWorksPage from './pages/HowItWorksPage.jsx';
+import TermsOfUsePage from './pages/TermsOfUsePage.jsx';
+import ContactPage from './pages/ContactPage.jsx';
 import RequireAuth from './routes/RequireAuth.jsx';
 import RequireRole from './routes/RequireRole.jsx';
 import AdminLayout from './components/admin/AdminLayout.jsx';
@@ -74,6 +75,9 @@ export default function App() {
           <Route path="/products/:id" element={<ProductDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/terms" element={<TermsOfUsePage />} />
+          <Route path="/contact" element={<ContactPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route
             path="/checkout"
@@ -84,8 +88,6 @@ export default function App() {
             }
           />
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/checkout/review" element={<CheckoutReviewPage />} />
-          <Route path="/checkout/payment/:orderId" element={<CheckoutPaymentPage />} />
           <Route path="/checkout/success/:orderId" element={<CheckoutSuccessPage />} />
           <Route path="/checkout/failed/:orderId" element={<CheckoutFailedPage />} />
           <Route path="/checkout/expired/:orderId" element={<CheckoutExpiredPage />} />

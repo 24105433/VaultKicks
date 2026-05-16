@@ -33,3 +33,8 @@ export function initiateCheckout({ addressId, items }) {
 export function payOrder(orderId) {
   return api.post(`/checkout/${orderId}/pay`, {});
 }
+
+/** POST /api/checkout/quote-shipping — shipping quote for cart subtotal + address. */
+export function quoteShipping({ addressId }) {
+  return api.post('/checkout/quote-shipping', { addressId });
+}

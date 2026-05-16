@@ -32,6 +32,8 @@ const paidOrder = {
   id: ORDER_ID,
   status: 'PAID',
   totalAmount: 8500,
+  subtotalAmount: 8500,
+  shippingFee: 0,
   shippingAddress: 'Test Recipient\n123 St\nQC',
   createdAt: '2026-01-01T10:00:00',
   paidAt: '2026-01-01T10:05:00',

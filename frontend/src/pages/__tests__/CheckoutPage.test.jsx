@@ -43,6 +43,7 @@ vi.mock('../../api/addresses.js', () => ({
 vi.mock('../../api/checkout.js', () => ({
   initiateCheckout: vi.fn(),
   payOrder: vi.fn(),
+  quoteShipping: vi.fn(),
 }));
 
 vi.mock('../../api/orders.js', () => ({
@@ -89,6 +90,16 @@ describe('CheckoutPage (F12)', () => {
     ];
     cartMock.totalItemCount = 1;
     cartMock.totalPrice = 10500;
+    vi.mocked(checkoutApi.quoteShipping).mockImplementation(async () => {
+      const sub = cartMock.totalPrice;
+      return {
+        subtotal: sub,
+        shippingFee: 0,
+        total: sub,
+        tier: 'FLAT_RATE',
+        city: 'Test City',
+      };
+    });
   });
 
   it('renders order summary from cart items', async () => {
@@ -100,7 +111,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -120,7 +131,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -173,7 +184,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '2 St',
         addressLine2: null,
         city: 'MNL',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1000',
         country: 'PH',
         isDefault: false,
@@ -185,7 +196,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -213,7 +224,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -254,7 +265,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -307,7 +318,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -327,7 +338,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -366,7 +377,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,
@@ -428,7 +439,7 @@ describe('CheckoutPage (F12)', () => {
         addressLine1: '1 St',
         addressLine2: null,
         city: 'QC',
-        province: 'NCR',
+        province: 'Cebu',
         zipCode: '1100',
         country: 'PH',
         isDefault: true,

@@ -1,11 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
 import { listAddresses } from '../api/addresses.js';
-import { initiateCheckout, payOrder } from '../api/checkout.js';
+import { initiateCheckout, payOrder, quoteShipping } from '../api/checkout.js';
 import { getOrder } from '../api/orders.js';
 import { formatPeso } from '../utils/formatters.js';
+
+/** Normalized province string; must match backend ShippingFeeCalculator Cebu check. */
+const CEBU_PROVINCE_NORMALIZED = 'cebu';
+
+function isCebuProvince(addr) {
+  if (!addr?.province) return false;
+  return addr.province.trim().toLowerCase() === CEBU_PROVINCE_NORMALIZED;
+}
+
+function num(v) {
+  if (v === null || v === undefined) return 0;
+  return typeof v === 'number' ? v : Number(v);
+}
+
+function shippingLineLabel(fee) {
+  return num(fee) === 0 ? 'Free' : formatPeso(fee);
+}
+
+function shippingCaption(tier, city) {
+  if (tier === 'FREE_CITY') {
+    return `Same-day delivery to ${city || 'your city'}`;
+  }
+  if (tier === 'FREE_THRESHOLD') {
+    return 'Free shipping on orders ₱5,000 and up';
+  }
+  if (tier === 'FLAT_RATE') {
+    return 'Flat rate for areas outside our free-shipping zone';
+  }
+  return '';
+}
 
 function CheckoutErrorBanner({ message, onDismiss }) {
   return (
@@ -35,6 +65,9 @@ export default function CheckoutPage() {
       ? buyNowVariantIdRaw.trim()
       : null;
 
+  const resumeOrderId = searchParams.get('orderId');
+  const [resumeLoading, setResumeLoading] = useState(() => Boolean(resumeOrderId));
+
   const authStatus = useAuthStore((s) => s.status);
   const cartLoaded = useCartStore((s) => s.loaded);
   const cartLoading = useCartStore((s) => s.loading);
@@ -59,6 +92,11 @@ export default function CheckoutPage() {
   const [activeOrderId, setActiveOrderId] = useState(null);
   const [orderSnapshot, setOrderSnapshot] = useState(null);
   const [checkoutTotal, setCheckoutTotal] = useState(null);
+  const [shippingQuote, setShippingQuote] = useState(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  /** null | 'unsupported_region' | string */
+  const [quoteError, setQuoteError] = useState(null);
+  const quoteRequestIdRef = useRef(0);
 
   const buyNowNotFound =
     isBuyNowMode &&
@@ -73,8 +111,15 @@ export default function CheckoutPage() {
       const list = await listAddresses();
       setAddresses(list);
       if (list.length > 0) {
-        const def = list.find((a) => a.isDefault) || list[0];
-        setSelectedAddressId(def.id);
+        const def = list.find((a) => a.isDefault);
+        let chosenId;
+        if (def && isCebuProvince(def)) {
+          chosenId = def.id;
+        } else {
+          const firstCebu = list.find(isCebuProvince);
+          chosenId = firstCebu ? firstCebu.id : list[0].id;
+        }
+        setSelectedAddressId(chosenId);
       } else {
         setSelectedAddressId(null);
       }
@@ -91,6 +136,103 @@ export default function CheckoutPage() {
     if (authStatus !== 'authenticated') return;
     loadAddresses();
   }, [authStatus, loadAddresses]);
+
+  const selectedAddress = useMemo(
+    () => addresses.find((a) => a.id === selectedAddressId) ?? null,
+    [addresses, selectedAddressId],
+  );
+
+  useEffect(() => {
+    if (!resumeOrderId || authStatus !== 'authenticated') {
+      setResumeLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setResumeLoading(true);
+    getOrder(resumeOrderId)
+      .then((o) => {
+        if (cancelled) return;
+        if (o.status === 'PAID') {
+          navigate(`/checkout/success/${resumeOrderId}`, { replace: true });
+          return;
+        }
+        if (o.status === 'FAILED') {
+          navigate(`/checkout/failed/${resumeOrderId}`, { replace: true });
+          return;
+        }
+        if (o.status === 'EXPIRED' || o.status === 'CANCELLED') {
+          navigate(`/checkout/expired/${resumeOrderId}`, { replace: true });
+          return;
+        }
+        if (o.status === 'PENDING_PAYMENT') {
+          setActiveOrderId(o.id);
+          setCheckoutTotal(Number(o.totalAmount));
+          setOrderSnapshot(o);
+          const next = new URLSearchParams(searchParams);
+          next.delete('orderId');
+          const qs = next.toString();
+          navigate({ pathname: '/checkout', search: qs ? `?${qs}` : '' }, { replace: true });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBanner({
+            key: 'resume-order',
+            content: 'Could not load that order. Try again from your orders list.',
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setResumeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeOrderId, authStatus, navigate, searchParams]);
+
+  useEffect(() => {
+    const addressId = selectedAddress?.id;
+    if (!addressId || authStatus !== 'authenticated' || !cartLoaded || activeOrderId) return;
+    const hasLines =
+      expressCheckoutActive ? buyNowCartLine != null : items.length > 0;
+    if (!hasLines) return;
+
+    const myRequest = ++quoteRequestIdRef.current;
+    let cancelled = false;
+    setQuoteLoading(true);
+    setQuoteError(null);
+    setShippingQuote(null);
+
+    quoteShipping({ addressId })
+      .then((result) => {
+        if (cancelled || myRequest !== quoteRequestIdRef.current) return;
+        setShippingQuote(result);
+        setQuoteLoading(false);
+        setQuoteError(null);
+      })
+      .catch((err) => {
+        if (cancelled || myRequest !== quoteRequestIdRef.current) return;
+        setShippingQuote(null);
+        setQuoteLoading(false);
+        if (err.errorCode === 'UNSUPPORTED_SHIPPING_REGION') {
+          setQuoteError('unsupported_region');
+        } else {
+          setQuoteError(err.message || 'Could not calculate shipping. Please try another address.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedAddress?.id,
+    authStatus,
+    cartLoaded,
+    activeOrderId,
+    expressCheckoutActive,
+    buyNowCartLine,
+    items.length,
+  ]);
 
   useEffect(() => {
     if (!activeOrderId || items.length > 0) return;
@@ -141,15 +283,24 @@ export default function CheckoutPage() {
     }));
   }, [expressCheckoutActive, buyNowCartLine, items, orderSnapshot]);
 
-  const displayTotal = useMemo(() => {
+  const merchandiseSubtotal = useMemo(() => {
     if (expressCheckoutActive && buyNowCartLine) {
       return buyNowCartLine.lineTotal;
     }
     if (items.length > 0) return totalPrice;
-    if (checkoutTotal != null) return checkoutTotal;
-    if (orderSnapshot?.totalAmount != null) return Number(orderSnapshot.totalAmount);
+    if (orderSnapshot?.subtotalAmount != null) return Number(orderSnapshot.subtotalAmount);
     return totalPrice;
-  }, [expressCheckoutActive, buyNowCartLine, items.length, orderSnapshot, checkoutTotal, totalPrice]);
+  }, [expressCheckoutActive, buyNowCartLine, items.length, totalPrice, orderSnapshot]);
+
+  const orderPayTotal = useMemo(() => {
+    if (activeOrderId) {
+      if (checkoutTotal != null) return Number(checkoutTotal);
+      if (orderSnapshot?.totalAmount != null) return Number(orderSnapshot.totalAmount);
+      return null;
+    }
+    if (shippingQuote != null) return Number(shippingQuote.total);
+    return null;
+  }, [activeOrderId, checkoutTotal, orderSnapshot, shippingQuote]);
 
   const mapApiErrorToBanner = (e) => {
     if (!e || typeof e !== 'object') {
@@ -270,6 +421,9 @@ export default function CheckoutPage() {
         setOrderSnapshot(null);
         setCheckoutTotal(null);
       }
+      if (e && typeof e === 'object' && e.errorCode === 'UNSUPPORTED_SHIPPING_REGION') {
+        setQuoteError('unsupported_region');
+      }
       const msg = mapApiErrorToBanner(e);
       if (msg) setBanner({ key: `err-${Date.now()}`, content: msg });
     } finally {
@@ -281,7 +435,7 @@ export default function CheckoutPage() {
     return <p className="text-ink-soft">Loading…</p>;
   }
 
-  if (!cartLoaded || addressesLoading) {
+  if (!cartLoaded || addressesLoading || resumeLoading) {
     return <p className="text-ink-soft">Loading checkout…</p>;
   }
 
@@ -302,11 +456,17 @@ export default function CheckoutPage() {
   }
 
   const hasAddresses = addresses.length > 0;
+  const payReady = activeOrderId
+    ? orderPayTotal != null
+    : !quoteLoading &&
+      quoteError !== 'unsupported_region' &&
+      orderPayTotal != null;
   const canSubmit =
     !placing &&
     !cartLoading &&
     (hasAddresses || activeOrderId) &&
-    (summaryLines.length > 0 || (activeOrderId && checkoutTotal != null));
+    (summaryLines.length > 0 || (activeOrderId && orderPayTotal != null)) &&
+    payReady;
 
   return (
     <div className="max-w-2xl mx-auto py-4">
@@ -358,15 +518,42 @@ export default function CheckoutPage() {
         <div className="space-y-2 text-sm border-t border-cream-border pt-4">
           <div className="flex justify-between">
             <span className="text-ink-soft">Subtotal</span>
-            <span className="text-ink">{formatPeso(displayTotal)}</span>
+            <span className="text-ink">{formatPeso(merchandiseSubtotal)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-ink-soft">Shipping</span>
-            <span className="text-ink-soft">FREE</span>
+          <div className="flex justify-between items-start gap-2">
+            <span className="text-ink-soft flex-shrink-0">Shipping</span>
+            <div className="text-right">
+              {activeOrderId ? (
+                orderSnapshot?.shippingFee != null ? (
+                  <span className="text-ink">{shippingLineLabel(orderSnapshot.shippingFee)}</span>
+                ) : (
+                  <span className="text-ink-soft">…</span>
+                )
+              ) : quoteLoading ? (
+                <span className="text-ink-soft">Calculating…</span>
+              ) : quoteError === 'unsupported_region' ? (
+                <span className="text-danger text-sm">Not available</span>
+              ) : shippingQuote ? (
+                <>
+                  <span className="text-ink">{shippingLineLabel(shippingQuote.shippingFee)}</span>
+                  <p className="text-xs text-ink-faint mt-0.5 max-w-[14rem] ml-auto">
+                    {shippingCaption(shippingQuote.tier, shippingQuote.city)}
+                  </p>
+                </>
+              ) : (
+                <span className="text-ink-soft">—</span>
+              )}
+            </div>
           </div>
           <div className="flex justify-between font-semibold text-ink pt-2">
             <span>Total</span>
-            <span>{formatPeso(displayTotal)}</span>
+            <span>
+              {activeOrderId
+                ? (orderPayTotal != null ? formatPeso(orderPayTotal) : '…')
+                : quoteLoading || orderPayTotal == null
+                  ? '…'
+                  : formatPeso(orderPayTotal)}
+            </span>
           </div>
         </div>
       </section>
@@ -386,37 +573,55 @@ export default function CheckoutPage() {
             </Link>
           </div>
         ) : (
-          <fieldset className="space-y-3">
-            <legend className="sr-only">Choose shipping address</legend>
-            {addresses.map((a) => (
-              <label
-                key={a.id}
-                className={`flex gap-3 p-3 rounded-md border cursor-pointer ${
-                  selectedAddressId === a.id ? 'border-teal bg-cream-dark' : 'border-cream-border'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="checkout-address"
-                  value={a.id}
-                  className="mt-1"
-                  checked={selectedAddressId === a.id}
-                  onChange={() => setSelectedAddressId(a.id)}
-                />
-                <div className="text-sm text-ink">
-                  <p className="font-medium">{a.recipientName}</p>
-                  <p className="text-ink-soft">{a.phone}</p>
-                  <p>
-                    {a.addressLine1}
-                    {a.addressLine2 ? `, ${a.addressLine2}` : ''}
-                  </p>
-                  <p>
-                    {a.city}, {a.province} {a.zipCode}
-                  </p>
-                </div>
-              </label>
-            ))}
-          </fieldset>
+          <>
+            {quoteError === 'unsupported_region' && (
+              <div className="mb-4 bg-danger-soft border border-danger/30 rounded-lg px-4 py-3 text-sm text-danger">
+                VaultKicks currently only ships within Cebu Province. Please choose a Cebu address below, or add one
+                in your profile.
+              </div>
+            )}
+            {quoteError != null && quoteError !== 'unsupported_region' && (
+              <div className="mb-4 bg-danger-soft border border-danger/30 rounded-lg px-4 py-3 text-sm text-danger">
+                {quoteError}
+              </div>
+            )}
+            <fieldset className="space-y-3">
+              <legend className="sr-only">Choose shipping address</legend>
+              {addresses.map((a) => (
+                <label
+                  key={a.id}
+                  className={`flex gap-3 p-3 rounded-md border cursor-pointer ${
+                    selectedAddressId === a.id ? 'border-teal bg-cream-dark' : 'border-cream-border'
+                  } ${!isCebuProvince(a) ? 'opacity-60' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="checkout-address"
+                    value={a.id}
+                    className="mt-1"
+                    checked={selectedAddressId === a.id}
+                    onChange={() => setSelectedAddressId(a.id)}
+                  />
+                  <div className="text-sm text-ink">
+                    <p className="font-medium">{a.recipientName}</p>
+                    <p className="text-ink-soft">{a.phone}</p>
+                    <p>
+                      {a.addressLine1}
+                      {a.addressLine2 ? `, ${a.addressLine2}` : ''}
+                    </p>
+                    <p>
+                      {a.city}, {a.province} {a.zipCode}
+                    </p>
+                    {!isCebuProvince(a) && (
+                      <p className="text-xs text-danger mt-1">
+                        Unsupported region — VaultKicks ships within Cebu only
+                      </p>
+                    )}
+                  </div>
+                </label>
+              ))}
+            </fieldset>
+          </>
         )}
       </section>
 
@@ -430,8 +635,10 @@ export default function CheckoutPage() {
           {placing
             ? 'Processing…'
             : activeOrderId
-              ? `Retry payment — ${formatPeso(displayTotal)}`
-              : `Place Order — ${formatPeso(displayTotal)}`}
+              ? `Retry payment — ${orderPayTotal != null ? formatPeso(orderPayTotal) : '…'}`
+              : quoteLoading || orderPayTotal == null
+                ? 'Calculating…'
+                : `Place Order — ${formatPeso(orderPayTotal)}`}
         </button>
       )}
 

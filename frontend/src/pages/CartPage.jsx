@@ -66,7 +66,7 @@ export default function CartPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-ink-soft">Shipping</span>
-              <span className="text-ink-soft">FREE</span>
+              <span className="text-ink-soft">Calculated at checkout</span>
             </div>
           </div>
           <div className="border-t border-cream-border pt-4 mb-6">
