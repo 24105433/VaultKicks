@@ -2,7 +2,9 @@
 
 
 
-This document inventories incomplete features, deferred scope, and technical debt accumulated during the capstone build (Phases 1 through F9a). It is not a TODO list of bugs to fix before submission — every item below is either intentionally out of scope, deferred to a post-MVP iteration, or a known limitation with a working mitigation in place today.
+This document inventories incomplete features, deferred scope, and technical debt accumulated during the capstone build (Phases 1 through F11). It is not a TODO list of bugs to fix before submission — every item below is either intentionally out of scope, deferred to a post-MVP iteration, or a known limitation with a working mitigation in place today.
+
+**Shipped since earlier drafts (not gaps):** normalized `brands` table (V9), customer address book `addresses` (V8), `colorways` between products and size variants (V10), geographic shipping on orders (V11), and transactional email logging via `EmailNotificationService` + `notification_logs` (welcome and order confirmation; see §5.4).
 
 
 
@@ -106,7 +108,7 @@ The intent is twofold: provide an honest assessment of what the system does and 
 
 \### 1.6 Address creation response missing timestamps
 
-\*\*Status:\*\* Cosmetic. POST `/api/me/addresses` returns the new address with `createdAt: null` because Hibernate does not flush the persistence context before serializing the response. A subsequent GET returns the populated value.
+\*\*Status:\*\* Cosmetic. POST `/api/addresses` returns the new address with `createdAt: null` because Hibernate does not flush the persistence context before serializing the response. A subsequent GET returns the populated value.
 
 
 
@@ -276,7 +278,7 @@ The intent is twofold: provide an honest assessment of what the system does and 
 
 
 
-\*\*Mitigation:\*\* Backend tests cover all API contracts. Manual smoke tests performed at every phase boundary (F1 through F9a).
+\*\*Mitigation:\*\* Backend tests cover all API contracts. Manual smoke tests performed at every phase boundary (F1 through F11).
 
 
 
@@ -336,15 +338,15 @@ The intent is twofold: provide an honest assessment of what the system does and 
 
 \### 5.4 Email notifications
 
-\*\*Scope:\*\* Send transactional emails for: account registration, password reset, order placed, order paid, order shipped (post-Phase 12), order cancelled.
+\*\*Scope (baseline):\*\* Send transactional emails for: account registration, password reset, order placed, order paid, order shipped (post-Phase 12), order cancelled.
 
 
 
-\*\*Estimated effort:\*\* 2 hours backend + email template work.
+\*\*Status (F11 — partially shipped):\*\*
 
-
-
-\*\*Status:\*\* Not started. The system has no SMTP configuration. Capstone requirements did not mandate email integration.
+- **Implemented:** `spring-boot-starter-mail` in `pom.xml`; `EmailNotificationService` sends **welcome** (after registration) and **order confirmation** (after mock payment `SUCCEEDED`); rows persisted in `notification_logs` (`WELCOME`, `ORDER_CONFIRMATION`). Checkout and registration are **not** rolled back on mail failure (BR-06).
+- **Configuration:** `application.yml` defines SMTP properties; `vaultkicks.mail.enabled` defaults to **`false`**. When disabled, outbound SMTP is skipped and logs still record **`SENT`** (simulated delivery for local dev and tests).
+- **Deferred:** Live SMTP in production, password-reset email, order-shipped email (depends on Phase 12 fulfillment), order-cancelled email, and **async retry** of failed sends (`RETRYING` reserved on `notification_logs`).
 
 
 
