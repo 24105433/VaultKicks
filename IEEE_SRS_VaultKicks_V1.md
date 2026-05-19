@@ -34,6 +34,7 @@
    4.2 [Safety and Security](#42-safety-and-security)  
    4.3 [Software Quality Attributes](#43-software-quality-attributes)  
 5. [Other Requirements](#5-other-requirements)  
+   5.3 [Deferred Requirements (Out of Capstone Scope)](#53-deferred-requirements-out-of-capstone-scope)  
 6. [Appendices](#6-appendices)  
    [Appendix A — Data Dictionary](#appendix-a--data-dictionary)  
    [Appendix B — Group Log](#appendix-b--group-log)
@@ -64,10 +65,10 @@ This document consolidates material from the project **Requirements** baseline a
 - Customer and admin accounts, profiles, and address management.
 - Product catalog, search, filters, size-level stock display, and **Vault Kicks** branding (logo on all pages).
 - Cart, checkout, **atomic stock validation**, **reservation locks**, configurable **reservation timeout**, and **reservation release** on cancel, failure, or expiry.
-- **Mock payment** lifecycle (`PENDING`, `SUCCESS`, `FAILED`), receipt/confirmation on success, and integration hooks for demonstration/testing.
-- Order history, order status tracking, cancellation rules, shipment updates, and audit logging.
-- **Email notifications** (Spring Mail) for registration, order confirmation, and shipping updates, with non-blocking failure handling.
-- Optional **customer support** flows (issue reporting, return/refund requests) as specified in the functional baseline.
+- **Mock payment** lifecycle (`PENDING`, `SUCCEEDED`, `FAILED`), receipt/confirmation on success, and integration hooks for demonstration/testing.
+- Order history and order status tracking through payment completion (`PENDING_PAYMENT`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED`). Post-payment fulfillment (packed/shipped/delivered), customer cancellation API, shipment tracking, and general audit logging are **deferred** (§5.3).
+- **Email notifications** (Spring Mail) for registration and order confirmation, with non-blocking failure handling; shipping-update email is **deferred** (§5.3.1).
+- **Customer support** flows (issue reporting, return/refund) are **deferred** (§5.3.3).
 
 **Out of scope / explicit non-goals:**
 
@@ -115,7 +116,7 @@ Vault Kicks follows a **three-tier architecture** aligned with the technical des
 
 | Tier | Technology (baseline) | Responsibility |
 |------|------------------------|------------------|
-| **Presentation (client)** | **React** (SPA) and/or **Thymeleaf** (server-rendered views) | User interface: catalog, cart, checkout, account, admin modules; **FR-016** branding (logo on all pages). |
+| **Presentation (client)** | **React** (SPA) | User interface: catalog, cart, checkout, account, admin modules; **FR-016** branding (logo on all pages). |
 | **Application** | **Spring Boot** (Java), **MVC** (`@Controller` / `@RestController`), services by concern | Business logic, security, validation, transactions, integration with mock payment and mail. |
 | **Data** | **MySQL** | Persistent storage per data dictionary (Appendix A); transactional stock and order integrity. |
 
@@ -178,7 +179,7 @@ Functionality is summarized along **five major process areas** (DFD Level 1 in `
 |-----------|-------------|
 | **MySQL** | Primary relational database for entities in Appendix A; JDBC/JPA access; pooled connections (NFR-RES-005). |
 | **SMTP / Mail provider** | Outbound email via **Spring Boot Starter Mail** (FR-060); templates with placeholders (FR-064); failures logged and retried asynchronously (FR-065; BR-06). |
-| **Mock Payment Service** | Application-initiated mock payment requests and status results (`PENDING`, `SUCCESS`, `FAILED`) — FR-030–032; test/demo overrides (FR-033). |
+| **Mock Payment Service** | Application-initiated mock payment requests and status results (`PENDING`, `SUCCEEDED`, `FAILED`) — FR-030–032; configurable success rate (FR-033). |
 | **HTTPS (deployment)** | Data in transit protected in deployment (NFR-SEC-003). |
 
 ---
@@ -205,9 +206,9 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **FR-010** | Display available products with **thumbnail**, **title**, **price**, and **stock status**. |
 | **FR-011** | Show full product metadata: **brand**, **model**, **size**, **colorway**, **condition**, **price**, **photos**. |
 | **FR-012** | **Keyword** search for products. |
-| **FR-013** | **Filter** by brand, size, price range, availability; **sort** by price/newness. |
+| **FR-013** | **Filter** by brand and price range; **sort** by price/newness. *(Size and availability filters are not implemented in the public catalog API/UI.)* |
 | **FR-014** | Display **stock availability per size variant**. |
-| **FR-015** | Only admin-verified products shall show the **`Authentic Verified`** indicator. |
+| **FR-015** | Vault Kicks operates as a **curated single-stakeholder catalog**. Products are supplied by the stakeholder; **admin approval** certifies each product as **`Authentic Verified`** before it appears in the public catalog (enforced by FR-055 and IC-03). The original marketplace / third-party-seller authentication workflow is **deferred** (§5.3.4). |
 | **FR-016** | The **Vault Kicks logo** shall be displayed on **every page** of the customer-facing and admin-facing web application. |
 | **FR-017** | The system shall allow unauthenticated (**guest**) users to browse the catalog (FR-010), view product details (FR-011), use search and filters/sort (FR-012, FR-013), and view size-level stock and authenticity indicators (FR-014, FR-015) without requiring account creation or login. |
 
@@ -216,7 +217,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | ID | Requirement |
 |----|-------------|
 | **FR-020** | Customers shall **add**, **update quantity**, and **remove** cart items. |
-| **FR-020a** | When a guest user attempts to add a product to cart, the system shall not add the item, shall show an account-required prompt/modal, shall provide **Create an Account** and **Log In** calls-to-action, and after successful registration/login shall return the user to the product or catalog page they were browsing (not forced to homepage). |
+| **FR-020a** | When a guest user attempts to add a product to cart, the system shall **redirect to the login page** with a **return-to** context preserving the product or catalog page they were on. After successful registration or login, the user shall be returned to that page (not forced to the homepage). |
 | **FR-021** | The system shall compute **subtotal**, **shipping fee**, and **grand total** automatically. Shipping fee is determined by the **Geographic Shipping Policy** defined in **§3.2.9**. Grand total equals subtotal plus shipping fee. Promotional discount handling, when implemented under **FR-051**, is applied to the subtotal before shipping calculation. |
 | **FR-022** | During checkout, place a **temporary reservation lock** on selected size variants. |
 | **FR-023** | Reservation locks shall **expire** after a **configurable** timeout (e.g., 10 minutes) if payment is not completed. |
@@ -228,9 +229,9 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | ID | Requirement |
 |----|-------------|
 | **FR-030** | Implement a **Mock Payment Service** simulating payment lifecycle **without** real financial API integration. |
-| **FR-031** | Mock payment shall support at least **`PENDING`**, **`SUCCESS`**, and **`FAILED`**. |
-| **FR-032** | On **`SUCCESS`**: create/confirm order and start fulfillment. On **`FAILED`**: keep order unconfirmed/cancelled and **release reservation**. On **`PENDING`**: keep reservation until timeout policy applies. |
-| **FR-033** | Admin or test flow shall **force** mock outcomes (`SUCCESS`/`FAILED`) for demonstration/testing. |
+| **FR-031** | Mock payment shall support at least **`PENDING`**, **`SUCCEEDED`**, and **`FAILED`**. |
+| **FR-032** | On **`SUCCEEDED`**: confirm order (`PAID`) and consume reservations. On **`FAILED`**: mark order failed and **release reservation**. On **`PENDING`**: keep reservation until timeout policy applies. |
+| **FR-033** | Test and demo flows shall configure mock outcomes via **`vaultkicks.payment.mock.success-rate`** (and optional seed) in application configuration — not a separate admin “force outcome” API. |
 | **FR-034** | On successful mock payment, generate an **order confirmation** record/receipt. |
 
 ### 3.2.5 Order management and fulfillment (FR-040–FR-044)
@@ -238,17 +239,17 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | ID | Requirement |
 |----|-------------|
 | **FR-040** | Customers shall view **full order history**. |
-| **FR-041** | Expose order statuses: **Pending Payment**, **Paid**, **Packed**, **Shipped**, **Delivered**, **Cancelled**. |
-| **FR-042** | Customers may **cancel** orders only **before shipment**. |
-| **FR-043** | Admin shall record **courier** and **tracking number** when dispatched. |
-| **FR-044** | Log all order state transitions with **timestamp** and **actor** (system/admin/customer). |
+| **FR-041** | Expose order statuses: **`PENDING_PAYMENT`**, **`PAID`**, **`FAILED`**, **`EXPIRED`**, **`CANCELLED`**. Post-payment lifecycle states (`PACKED`, `SHIPPED`, `DELIVERED`) are **deferred** (§5.3.1). |
+| **FR-042** | *(Deferred — §5.3.1)* Customer-initiated cancellation before shipment. |
+| **FR-043** | *(Deferred — §5.3.1)* Admin records **courier** and **tracking number** when dispatched. |
+| **FR-044** | *(Deferred — §5.3.1)* Order state transition log with **timestamp** and **actor**. |
 
 ### 3.2.6 Admin inventory and authenticity (FR-050–FR-055)
 
 | ID | Requirement |
 |----|-------------|
 | **FR-050** | Admin shall **create**, **update**, **archive**, and **restock** products and size variants. |
-| **FR-051** | Admin shall set **pricing** and **promotional discounts**. |
+| **FR-051** | Admin shall set **pricing** (product/colorway base price and per-variant overrides). **Promotional discounts** are **deferred** (not implemented). |
 | **FR-052** | **Sold-out** variants shall be marked **unavailable** in customer views. |
 | **FR-053** | Admin shall have a **verification dashboard** for products pending authenticity review. |
 | **FR-054** | Admin shall mark sneakers **`Authentic Verified`** or **`Rejected`**. |
@@ -260,19 +261,21 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 |----|-------------|
 | **FR-060** | Integrate email using **Spring Boot Starter Mail**. |
 | **FR-061** | Send **welcome/registration-success** email after account creation. |
-| **FR-062** | Send **order confirmation** email after mock payment returns **`SUCCESS`**. The email shall include itemized lines, **subtotal**, **shipping fee**, **grand total**, ship-to address snapshot, and a delivery expectation statement consistent with the active **Geographic Shipping Policy (§3.2.9)** — for the current scope, this is same-day delivery within the free-shipping cities. |
-| **FR-063** | Send **shipping update** email when admin marks order **`Shipped`**. |
-| **FR-064** | Use **reusable templates** with placeholders (name, order ID, status, tracking number). |
-| **FR-065** | Email failures shall be **logged** and **retried asynchronously** without blocking checkout/order workflows. |
+| **FR-062** | Send **order confirmation** email after mock payment returns **`SUCCEEDED`**. The email shall include itemized lines, **subtotal**, **shipping fee**, **grand total**, ship-to address snapshot, and a delivery expectation statement consistent with the active **Geographic Shipping Policy (§3.2.9)** — for the current scope, this is same-day delivery within the free-shipping cities. |
+| **FR-063** | *(Deferred — §5.3.1)* Send **shipping update** email when admin marks order **`Shipped`**. |
+| **FR-064** | Email content shall use **parameterized message bodies** (welcome, order confirmation) with placeholders (name, order ID, totals, ship-to snapshot). External template files are optional; current build uses service-layer templates. |
+| **FR-065** | Email failures shall be **logged** in `notification_logs` without blocking checkout/order workflows. **Asynchronous retry** of failed sends is **deferred** (`RETRYING` status reserved). |
 
 *Functional identifiers **FR-001** through **FR-083** are fully specified in §3.2, with additional catalog/cart gate requirements **FR-017** and **FR-020a**.*
 
 ### 3.2.8 Customer support (FR-070–FR-071)
 
+*Out of capstone scope — see §5.3.3.*
+
 | ID | Requirement |
 |----|-------------|
-| **FR-070** | Customers shall submit **support tickets** for system/order issues. |
-| **FR-071** | Customers shall request **return/refund** with reason and details, subject to **admin review**. |
+| **FR-070** | *(Deferred — §5.3.3)* Customers shall submit **support tickets** for system/order issues. |
+| **FR-071** | *(Deferred — §5.3.3)* Customers shall request **return/refund** with reason and details, subject to **admin review**. |
 
 ### 3.2.9 Geographic Shipping Policy (FR-080–FR-083)
 
@@ -307,7 +310,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **Preconditions** | Visitor is not logged in and has no registered session. |
 | **Trigger** | Guest opens the storefront. |
 | **Main flow** | 1) View catalog. 2) Open product details. 3) Use search and filters/sort. |
-| **Alternatives** | **A1 (Add to Cart):** Guest clicks add-to-cart → system shows registration/login prompt modal with **Create an Account** and **Log In** actions → after successful auth, return to prior catalog/product page. |
+| **Alternatives** | **A1 (Add to Cart):** Guest clicks add-to-cart → system **redirects to login** with return-to context → after successful auth, return to prior catalog/product page. |
 | **Postconditions** | Guest remains unauthenticated unless they choose to register/log in. |
 
 #### UC-01 Customer registration with email notification
@@ -320,7 +323,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **Trigger** | Customer submits registration form. |
 | **Main flow** | 1) Enter account details. 2) Validate fields and email uniqueness. 3) Create account. 4) Send registration-success email. 5) Return success message. |
 | **Alternatives** | **A1** Email exists → reject; prompt login/reset. **A2** Email send fails → registration still succeeds; queue/retry email. |
-| **Postconditions** | Account active; audit log created. |
+| **Postconditions** | Account active. *(General registration audit log deferred — §5.3.2.)* |
 
 #### UC-02 Admin authenticity verification before listing
 
@@ -342,11 +345,13 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **Primary actor** | Customer |
 | **Preconditions** | Logged in; cart has valid items. |
 | **Trigger** | Customer selects **Proceed to Checkout**. |
-| **Main flow** | 1) Validate stock per line. 2) Place temporary reservation per size variant. 3) Create order **Pending Payment**. 4) Initiate mock payment **PENDING**. 5) Receive **SUCCESS** or **FAILED**. 6) If **SUCCESS**, confirm order and deduct stock. 7) Generate confirmation record. 8) Send order confirmation email. |
+| **Main flow** | 1) Validate stock per line. 2) Place temporary reservation per size variant. 3) Create order **Pending Payment**. 4) Initiate mock payment **PENDING**. 5) Receive **`SUCCEEDED`** or **`FAILED`**. 6) If **`SUCCEEDED`**, confirm order (`PAID`) and deduct stock. 7) Generate confirmation record. 8) Send order confirmation email. |
 | **Alternatives** | **A1** OOS → checkout blocked. **A2** Payment failed → cancel/fail order; release reservation. **A3** Pending timeout → reservation expires; order auto-cancelled. |
 | **Postconditions** | Success: order **Paid**, stock committed. Failure: no committed deduction. |
 
 #### UC-04 Admin marks order as shipped with email update
+
+*(Deferred — §5.3.1.)*
 
 | Field | Description |
 |--------|-------------|
@@ -359,6 +364,8 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **Postconditions** | Customer sees tracking details. |
 
 #### UC-05 Customer cancels before shipment
+
+*(Deferred — §5.3.1.)*
 
 | Field | Description |
 |--------|-------------|
@@ -379,13 +386,15 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 3. Reservation Service → DB: atomic reservation lock  
 4. Web App → Order Service: create order **Pending Payment**  
 5. Order Service → Mock Payment Service: start simulation  
-6. Mock Payment Service → Order Service: **SUCCESS** / **FAILED** / **PENDING**  
-7. If **SUCCESS**: Order Service → DB: commit **Paid**, finalize stock  
-8. If **SUCCESS**: Order Service → Email Service: order confirmation  
+6. Mock Payment Service → Order Service: **`SUCCEEDED`** / **`FAILED`** / **`PENDING`**  
+7. If **`SUCCEEDED`**: Order Service → DB: commit **`PAID`**, finalize stock  
+8. If **`SUCCEEDED`**: Order Service → Email Service: order confirmation  
 9. If **FAILED/TIMEOUT**: Order Service → Reservation Service: release reservation  
 10. Order Service → Customer: result  
 
 **SF-02 — Admin shipment update + notification**
+
+*(Deferred — §5.3.1.)*
 
 1. Admin → Admin Portal: **Shipped** + tracking  
 2. Admin Portal → Order Service: update  
@@ -424,7 +433,7 @@ Functional requirements are grouped by feature area. Identifier **FR-016** is th
 | **NFR-SEC-001** | Passwords hashed with a strong one-way algorithm (e.g., **BCrypt**). |
 | **NFR-SEC-002** | Authenticated endpoints shall enforce **authorization by role**. |
 | **NFR-SEC-003** | Data in transit shall use **HTTPS** in deployment. |
-| **NFR-SEC-004** | Administrative actions (verification, stock edits, order status) shall be **auditable**. |
+| **NFR-SEC-004** | Administrative actions shall be **auditable**. **Implemented:** `authenticity_reviews` for verification decisions. **Deferred:** general admin/order audit trail (§5.3.2). |
 
 ---
 
@@ -466,7 +475,7 @@ The following are documented in the baseline and apply across design and operati
 | **BR-02** | **Reservation** is required **before** payment simulation. |
 | **BR-03** | Reservation **expiry** **auto-releases** stock. |
 | **BR-04** | Only **successful** mock payments can transition order to **Paid**. |
-| **BR-05** | Customer **cancellation** allowed only **before Shipped**. |
+| **BR-05** | Customer **cancellation** before shipment — *(deferred — §5.3.1)*. |
 | **BR-06** | **Email failures** must **not** roll back successful business transactions. |
 
 ## 5.2 Integrity constraints (IC-01 to IC-07)
@@ -474,12 +483,53 @@ The following are documented in the baseline and apply across design and operati
 | ID | Constraint |
 |----|------------|
 | **IC-01** | **Overselling protection:** `stock_on_hand >= committed_qty + active_reserved_qty` always. |
-| **IC-02** | **Reservation TTL:** `inventory_reservations.status = ACTIVE` becomes **EXPIRED** when `expires_at < now()`. |
+| **IC-02** | **Reservation TTL:** `reservations.status = ACTIVE` becomes **EXPIRED** (or **CONSUMED** on payment success) when `expires_at < now()` or payment completes. |
 | **IC-03** | **Purchase eligibility:** Order line insertion only if product is **AUTHENTIC_VERIFIED**. |
-| **IC-04** | **Payment–order consistency:** `orders.status = PAID` only if payment transaction has terminal **SUCCESS**. |
-| **IC-05** | **Cancellation:** No transition to **CANCELLED** when `status ∈ {SHIPPED, DELIVERED}`. |
-| **IC-06** | **Idempotency:** Repeated callback/update for same **`mock_reference`** must not duplicate state transitions. |
-| **IC-07** | **Auditability:** Admin verification, stock edits, and shipping updates shall create **`audit_logs`**. |
+| **IC-04** | **Payment–order consistency:** `orders.status = PAID` only if related `payments.status = SUCCEEDED`. |
+| **IC-05** | **Cancellation** rules for `SHIPPED` / `DELIVERED` — *(deferred — §5.3.1)*. |
+| **IC-06** | **Idempotency:** Repeated checkout with the same **`orders.idempotency_key`** must not create duplicate orders. *Rationale: idempotency is enforced at order creation rather than payment callback because the mock payment service is synchronous; there is no asynchronous callback to deduplicate.* |
+| **IC-07** | **Auditability** via **`audit_logs`** for admin verification, stock edits, and shipping updates — *(deferred — §5.3.2)*; verification decisions are recorded in **`authenticity_reviews`**. |
+
+## 5.3 Deferred Requirements (Out of Capstone Scope)
+
+The following baseline requirements are **intentionally out of scope** for the capstone build. They are retained for traceability and a credible Phase 12+ roadmap.
+
+### 5.3.1 Shipment fulfillment (Phase 12)
+
+| ID | Description | Reason |
+|----|-------------|--------|
+| **FR-041** (partial) | Order statuses **`PACKED`**, **`SHIPPED`**, **`DELIVERED`** | No post-`PAID` fulfillment state machine in `OrderStatus.java` / `V6` migration |
+| **FR-042** | Customer cancel before shipment | No cancel-order API or UI |
+| **FR-043** | Admin courier + tracking on dispatch | No `shipments` table or admin fulfillment UI |
+| **FR-044** | Order transition audit log (timestamp + actor) | No `audit_logs` / transition log |
+| **FR-063** | Shipping-update email on **`Shipped`** | Depends on FR-043 / SHIPPED state; no `ORDER_SHIPPED` template |
+| **IC-05** | Cancellation guard for `SHIPPED` / `DELIVERED` | No shipped/delivered statuses |
+| **UC-04** | Admin marks shipped + email | Not implemented |
+| **UC-05** | Customer cancels before shipment | Not implemented |
+| **SF-02** | Admin shipment update + notification | Not implemented |
+| **A.13** | `shipments` entity | No migration |
+
+### 5.3.2 General audit logging
+
+| ID | Description | Reason |
+|----|-------------|--------|
+| **NFR-SEC-004** (partial) | General admin action audit beyond verification | Only `authenticity_reviews` shipped |
+| **IC-07** | `audit_logs` for verification, stock, shipping | No `audit_logs` table |
+| **A.15** | `audit_logs` entity | No migration |
+| **UC-01** (partial) | Registration audit log row | Not implemented |
+
+### 5.3.3 Customer support
+
+| ID | Description | Reason |
+|----|-------------|--------|
+| **FR-070** | Support tickets | No tables/controllers; static `ContactPage.jsx` only |
+| **FR-071** | Return/refund requests | Not implemented |
+
+### 5.3.4 Future marketplace expansion
+
+| ID | Description | Reason |
+|----|-------------|--------|
+| **FR-015** (original marketplace reading) | Per-listing **Authentic Verified** badge on a multi-seller marketplace | Capstone uses **single-stakeholder curated catalog**; public catalog is verified-only (FR-055 / IC-03) |
 
 ---
 
@@ -501,91 +551,119 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 | `role` | Enum: `CUSTOMER`, `ADMIN` |
 | `first_name` | Not null |
 | `last_name` | Not null |
-| `phone_number` | Nullable |
-| `is_active` | Boolean, default true |
+| `phone_number` | Not null (registration) |
+| `active` | Boolean, default true |
 | `created_at`, `updated_at` | Timestamp |
 
 **Rules:** Unique email; admin actions require `role = ADMIN`.
 
 ---
 
-### A.2 `shipping_addresses`
+### A.2 `addresses`
 
-**Purpose:** Multiple addresses per customer.
+**Purpose:** Multiple shipping addresses per customer (address book).
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
 | `user_id` | FK → `users.id`, not null |
+| `label` | Varchar, nullable |
 | `recipient_name` | Not null |
-| `phone_number` | Not null |
-| `line1` | Not null |
-| `line2` | Nullable |
-| `city`, `province`, `postal_code` | Not null |
+| `phone` | Not null |
+| `address_line_1` | Not null |
+| `address_line_2` | Nullable |
+| `city`, `province` | Not null |
+| `zip_code` | Not null |
 | `country` | Default `PH` |
 | `is_default` | Boolean, default false |
 | `created_at`, `updated_at` | Timestamp |
 
-**Rules:** At most one default address per user.
+**Rules:** At most one default address per user (enforced in service layer).
 
 ---
 
-### A.3 `products`
+### A.3 `brands`
 
-**Purpose:** Sneaker master record.
+**Purpose:** Normalized brand names for catalog filtering and admin product forms.
+
+| Field | Type / constraint |
+|-------|-------------------|
+| `id` | PK, UUID |
+| `name` | Unique, not null |
+| `created_at`, `updated_at` | Timestamp |
+
+---
+
+### A.4 `products`
+
+**Purpose:** Sneaker master record (model-level).
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
 | `sku` | Unique, not null |
-| `brand`, `model` | Not null |
-| `colorway` | Nullable |
-| `condition` | Enum: `NEW`, `USED_LIKE_NEW`, `USED_GOOD` |
+| `brand_id` | FK → `brands.id`, not null |
+| `model` | Not null |
 | `description` | Text |
-| `base_price` | Decimal(10,2), not null |
+| `product_condition` | Enum: `NEW`, `LIKE_NEW`, `GENTLY_USED` |
 | `verification_status` | Enum: `PENDING`, `AUTHENTIC_VERIFIED`, `REJECTED` |
-| `is_active` | Boolean, default true |
+| `active` | Boolean, default true |
 | `created_at`, `updated_at` | Timestamp |
 
 **Rules:** Only `AUTHENTIC_VERIFIED` products are purchasable.
 
 ---
 
-### A.4 `product_images`
+### A.5 `colorways`
 
-**Purpose:** Product media gallery.
+**Purpose:** Sellable colorway under a product (SKU, price, images, size variants).
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
 | `product_id` | FK → `products.id`, not null |
-| `image_url` | Not null |
-| `sort_order` | Int, default 0 |
-| `created_at` | Timestamp |
-
-**Rules:** One product, many images.
+| `sku` | Unique, not null |
+| `name` | Not null |
+| `base_price` | Decimal(10,2), not null |
+| `active` | Boolean, default true |
+| `created_at`, `updated_at` | Timestamp |
 
 ---
 
-### A.5 `size_variants`
+### A.6 `product_images`
+
+**Purpose:** Colorway media gallery.
+
+| Field | Type / constraint |
+|-------|-------------------|
+| `id` | PK, UUID |
+| `colorway_id` | FK → `colorways.id`, not null |
+| `image_url` | Not null |
+| `sort_order` | Int, default 0 |
+| `created_at`, `updated_at` | Timestamp |
+
+---
+
+### A.7 `size_variants`
 
 **Purpose:** Size-level stock and pricing.
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
-| `product_id` | FK → `products.id`, not null |
+| `colorway_id` | FK → `colorways.id`, not null |
 | `size_label` | Varchar, not null (e.g., US 9) |
 | `stock_on_hand` | Int, not null, ≥ 0 |
+| `committed_qty` | Int, not null, ≥ 0 |
 | `price_override` | Decimal(10,2), nullable |
-| `is_available` | Boolean, default true |
+| `active` | Boolean, default true |
 | `created_at`, `updated_at` | Timestamp |
 
-**Rules:** Unique (`product_id`, `size_label`); stock cannot be negative.
+**Rules:** Unique (`colorway_id`, `size_label`); `committed_qty <= stock_on_hand`.
 
 ---
 
-### A.6 `authenticity_reviews`
+### A.8 `authenticity_reviews`
 
 **Purpose:** Admin verification trail.
 
@@ -593,7 +671,7 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 |-------|-------------------|
 | `id` | PK, UUID |
 | `product_id` | FK → `products.id`, not null |
-| `reviewed_by` | FK → `users.id` (admin), not null |
+| `reviewer_user_id` | FK → `users.id` (admin), not null |
 | `decision` | Enum: `AUTHENTIC_VERIFIED`, `REJECTED` |
 | `notes` | Text, nullable |
 | `reviewed_at` | Timestamp, not null |
@@ -602,7 +680,7 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 
 ---
 
-### A.7 `carts`
+### A.9 `carts`
 
 **Purpose:** Active customer cart.
 
@@ -614,7 +692,7 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 
 ---
 
-### A.8 `cart_items`
+### A.10 `cart_items`
 
 **Purpose:** Cart line items.
 
@@ -623,54 +701,52 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 | `id` | PK, UUID |
 | `cart_id` | FK → `carts.id`, not null |
 | `size_variant_id` | FK → `size_variants.id`, not null |
-| `quantity` | Int, not null, default 1 |
-| `unit_price_snapshot` | Decimal(10,2), not null |
+| `quantity` | Int, not null, default 1 (1–10) |
 | `created_at`, `updated_at` | Timestamp |
 
 **Rules:** Unique (`cart_id`, `size_variant_id`); quantity positive.
 
 ---
 
-### A.9 `inventory_reservations`
+### A.11 `reservations`
 
-**Purpose:** Temporary lock to prevent overselling.
+**Purpose:** Temporary lock to prevent overselling during checkout.
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
 | `size_variant_id` | FK → `size_variants.id`, not null |
-| `user_id` | FK → `users.id`, not null |
-| `order_id` | FK → `orders.id`, nullable until created |
-| `reserved_qty` | Int, not null |
-| `status` | Enum: `ACTIVE`, `RELEASED`, `CONSUMED`, `EXPIRED` |
+| `order_id` | FK → `orders.id`, not null |
+| `quantity` | Int, not null |
+| `status` | Enum: `ACTIVE`, `CONSUMED`, `EXPIRED` |
 | `expires_at` | Timestamp, not null |
-| `created_at`, `updated_at` | Timestamp |
+| `created_at` | Timestamp |
 
 **Rules:** Active reservation requires future `expires_at`; updates transactional.
 
 ---
 
-### A.10 `orders`
+### A.12 `orders`
 
 **Purpose:** Purchase header.
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
-| `order_number` | Unique, not null |
 | `user_id` | FK → `users.id`, not null |
-| `shipping_address_id` | FK → `shipping_addresses.id`, not null |
-| `status` | Enum: `PENDING_PAYMENT`, `PAID`, `PACKED`, `SHIPPED`, `DELIVERED`, `CANCELLED` |
+| `status` | Enum: `PENDING_PAYMENT`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED` |
 | `subtotal_amount`, `shipping_fee`, `total_amount` | Decimal(10,2), not null |
-| `discount_amount` | Decimal(10,2), default 0 |
-| `payment_status` | Enum: `PENDING`, `SUCCESS`, `FAILED` |
+| `shipping_address_snapshot` | Varchar(500), not null |
+| `shipping_city` | Varchar(100), not null |
+| `idempotency_key` | UUID, unique, not null |
+| `paid_at` | Timestamp, nullable |
 | `created_at`, `updated_at` | Timestamp |
 
-**Rules:** `PAID` requires payment `SUCCESS`; cancel only before `SHIPPED`.
+**Rules:** `PAID` requires a related `payments` row with `SUCCEEDED`. Ship-to snapshot denormalized at checkout (not FK to `addresses`).
 
 ---
 
-### A.11 `order_items`
+### A.13 `order_items`
 
 **Purpose:** Immutable purchased lines.
 
@@ -678,54 +754,34 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 |-------|-------------------|
 | `id` | PK, UUID |
 | `order_id` | FK → `orders.id`, not null |
-| `product_id` | FK → `products.id`, not null |
 | `size_variant_id` | FK → `size_variants.id`, not null |
 | `quantity` | Int, not null |
-| `unit_price`, `line_total` | Decimal(10,2), not null |
-| `created_at` | Timestamp |
+| `unit_price_at_purchase`, `line_total` | Decimal(10,2), not null |
 
 **Rules:** Snapshot pricing preserved.
 
 ---
 
-### A.12 `payment_transactions`
+### A.14 `payments`
 
-**Purpose:** Mock payment lifecycle log.
+**Purpose:** Mock payment attempts per order.
 
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
 | `order_id` | FK → `orders.id`, not null |
-| `provider` | Varchar, default `MOCK` |
-| `mock_reference` | Unique, not null |
-| `status` | Enum: `PENDING`, `SUCCESS`, `FAILED` |
 | `amount` | Decimal(10,2), not null |
-| `requested_at` | Timestamp, not null |
-| `resolved_at` | Timestamp, nullable |
-| `failure_reason` | Varchar, nullable |
-| `created_at`, `updated_at` | Timestamp |
+| `status` | Enum: `PENDING`, `SUCCEEDED`, `FAILED` |
+| `mock_transaction_id` | Varchar, nullable |
+| `created_at` | Timestamp |
 
-**Rules:** One terminal status per transaction (`SUCCESS`/`FAILED`).
-
----
-
-### A.13 `shipments`
-
-**Purpose:** Shipment fulfillment details.
-
-| Field | Type / constraint |
-|-------|-------------------|
-| `id` | PK, UUID |
-| `order_id` | FK → `orders.id`, unique, not null |
-| `courier_name`, `tracking_number` | Nullable until shipped |
-| `shipped_at`, `delivered_at` | Timestamp, nullable |
-| `created_at`, `updated_at` | Timestamp |
+**Rules:** Terminal statuses `SUCCEEDED` or `FAILED`.
 
 ---
 
-### A.14 `notification_logs`
+### A.15 `notification_logs`
 
-**Purpose:** Email notification tracking.
+**Purpose:** Email notification tracking (implemented).
 
 | Field | Type / constraint |
 |-------|-------------------|
@@ -733,9 +789,9 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 | `user_id` | FK → `users.id`, not null |
 | `order_id` | FK → `orders.id`, nullable |
 | `channel` | Enum: `EMAIL` |
-| `template_code` | Enum: `WELCOME`, `ORDER_CONFIRMATION`, `ORDER_SHIPPED` |
+| `template_code` | Enum: `WELCOME`, `ORDER_CONFIRMATION` |
 | `recipient`, `subject` | Not null |
-| `send_status` | Enum: `PENDING`, `SENT`, `FAILED`, `RETRYING` |
+| `send_status` | Enum: `PENDING`, `SENT`, `FAILED`, `RETRYING` (reserved) |
 | `attempt_count` | Int, default 0 |
 | `last_error` | Text, nullable |
 | `sent_at` | Timestamp, nullable |
@@ -743,34 +799,27 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 
 ---
 
-### A.15 `audit_logs`
+### A.16 Deferred entities (see §5.3)
 
-**Purpose:** Traceability for critical actions.
-
-| Field | Type / constraint |
-|-------|-------------------|
-| `id` | PK, UUID |
-| `actor_user_id` | FK → `users.id`, nullable (system events) |
-| `action` | Varchar, not null |
-| `entity_type` | Varchar, not null |
-| `entity_id` | UUID, not null |
-| `before_state`, `after_state` | JSON, nullable |
-| `created_at` | Timestamp, not null |
+| Entity | Status |
+|--------|--------|
+| **`shipments`** | §5.3.1 — not migrated |
+| **`audit_logs`** | §5.3.2 — not migrated |
 
 ---
 
-### A.16 Relationship map (summary)
+### A.17 Relationship map (summary)
 
-- `users` 1—* `shipping_addresses`  
+- `users` 1—* `addresses`  
 - `users` 1—1 `carts`  
 - `carts` 1—* `cart_items`  
-- `products` 1—* `product_images`, `size_variants`, `authenticity_reviews`  
+- `brands` 1—* `products`  
+- `products` 1—* `colorways`, `authenticity_reviews`  
+- `colorways` 1—* `size_variants`, `product_images`  
 - `users` 1—* `authenticity_reviews` (reviewer)  
-- `users` 1—* `orders`  
-- `orders` 1—* `order_items`, `payment_transactions`, `notification_logs`  
-- `orders` 1—1 `shipments`  
-- `size_variants` 1—* `inventory_reservations`  
-- `users` 1—* `inventory_reservations`, `notification_logs`, `audit_logs`  
+- `users` 1—* `orders`, `notification_logs`  
+- `orders` 1—* `order_items`, `payments`, `reservations`, `notification_logs`  
+- `size_variants` 1—* `reservations`, `cart_items`, `order_items`  
 
 ---
 
