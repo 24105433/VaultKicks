@@ -22,6 +22,7 @@ public record RegisterRequest(
         @Size(max = 100, message = "Last name must not exceed 100 characters")
         String lastName,
 
+        @NotBlank(message = "Phone number is required")
         @Size(max = 20, message = "Phone number must not exceed 20 characters")
-        String phoneNumber  // nullable, no @NotBlank
+        String phoneNumber
 ) {}

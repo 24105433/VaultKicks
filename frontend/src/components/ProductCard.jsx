@@ -19,7 +19,15 @@ export default function ProductCard({ product }) {
             No image
           </div>
         )}
-        
+        <span
+          className={`absolute top-3 right-3 inline-flex items-center px-2.5 py-1 border rounded-full text-xs font-medium ${
+            product.inStock
+              ? 'bg-success-soft border-success/30 text-success'
+              : 'bg-cream-dark border-cream-border text-ink-soft'
+          }`}
+        >
+          {product.inStock ? 'In stock' : 'Out of stock'}
+        </span>
       </div>
       <div className="p-5">
         <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">
