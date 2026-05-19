@@ -601,7 +601,6 @@ This appendix reproduces the **core entities (§8)** from the project requiremen
 | Field | Type / constraint |
 |-------|-------------------|
 | `id` | PK, UUID |
-| `sku` | Unique, not null |
 | `brand_id` | FK → `brands.id`, not null |
 | `model` | Not null |
 | `description` | Text |
