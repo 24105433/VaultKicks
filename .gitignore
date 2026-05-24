@@ -21,3 +21,11 @@ vaultkicks_dev_pre_*.sql
 
 # Local DB backups - never commit
 backups/
+
+# PlantUML CLI (local render only)
+docs/uml/plantuml.jar
+
+# DB backups
+vaultkicks_dev_dump.sql
+*.sql.gz
+
