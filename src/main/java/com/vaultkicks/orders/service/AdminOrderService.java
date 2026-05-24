@@ -22,11 +22,11 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AdminOrderService {
 
     private final OrderRepository orderRepository;
     private final OrderService orderService;
+    private final OrderStatusResolver orderStatusResolver;
 
     /**
      * Lists all orders across all users with optional filters.
@@ -36,6 +36,7 @@ public class AdminOrderService {
      * @param orderIdPrefix  case-insensitive prefix of the order UUID (nullable)
      * @param pageable       pagination + sort
      */
+    @Transactional
     public Page<AdminOrderSummaryResponse> listAllOrders(
             OrderStatus status,
             String email,
@@ -44,6 +45,7 @@ public class AdminOrderService {
 
         Specification<Order> spec = buildSpecification(status, email, orderIdPrefix);
         Page<Order> page = orderRepository.findAll(spec, pageable);
+        page.forEach(orderStatusResolver::resolveAndPersistIfChanged);
         return page.map(this::toAdminSummary);
     }
 
@@ -52,11 +54,11 @@ public class AdminOrderService {
      * Reuses {@link OrderService#toDetailResponse(Order)} so the response shape stays
      * identical to the customer-facing detail endpoint.
      */
+    @Transactional
     public OrderDetailResponse getAnyOrder(UUID orderId) {
-        // findWithDetailsById eager-loads items/payments/etc. so the shared mapper
-        // can iterate them inside the read-only transaction without N+1 selects.
         Order order = orderRepository.findWithDetailsById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        orderStatusResolver.resolveAndPersistIfChanged(order);
         return orderService.toDetailResponse(order);
     }
 

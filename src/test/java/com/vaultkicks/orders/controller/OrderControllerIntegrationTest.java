@@ -6,7 +6,11 @@ import com.vaultkicks.address.repository.AddressRepository;
 import com.vaultkicks.auth.entity.User;
 import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.cart.dto.AddCartItemRequest;
+import com.vaultkicks.catalog.repository.SizeVariantRepository;
+import com.vaultkicks.common.enums.OrderStatus;
 import com.vaultkicks.common.enums.UserRole;
+import com.vaultkicks.orders.entity.Order;
+import com.vaultkicks.orders.repository.OrderRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,7 @@ import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,6 +57,12 @@ class OrderControllerIntegrationTest {
 
     @Autowired
     private AddressRepository addressRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private SizeVariantRepository sizeVariantRepository;
 
     private Cookie loginAs(String email) throws Exception {
         User customer = User.builder()
@@ -117,6 +128,29 @@ class OrderControllerIntegrationTest {
 
         return objectMapper.readTree(initiate.getResponse().getContentAsString())
                 .get("orderId").asText();
+    }
+
+    private void payOrder(Cookie session, String orderId) throws Exception {
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("PAID"));
+    }
+
+    private Order loadOrder(String orderId) {
+        return orderRepository.findById(UUID.fromString(orderId)).orElseThrow();
+    }
+
+    private void setOrderPaidState(String orderId, OrderStatus status, LocalDateTime paidAt) {
+        Order order = loadOrder(orderId);
+        order.setStatus(status);
+        order.setPaidAt(paidAt);
+        orderRepository.save(order);
+    }
+
+    private int committedQtyForVerifiedVariant() {
+        return sizeVariantRepository.findById(UUID.fromString(VERIFIED_VARIANT_ID))
+                .orElseThrow()
+                .getCommittedQty();
     }
 
     @Test
@@ -190,5 +224,107 @@ class OrderControllerIntegrationTest {
         // leaking the existence of the order to non-owners.
         mockMvc.perform(get("/api/orders/" + orderIdA).cookie(sessionB))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("cancel_when_paid_within_1h_succeeds_and_decrements_committed_qty")
+    void cancel_when_paid_within_1h_succeeds_and_decrements_committed_qty() throws Exception {
+        Cookie session = loginAs("orders-cancel-paid@vk.com");
+
+        // Capture baseline BEFORE any reservation activity for this order
+        int committedBaseline = committedQtyForVerifiedVariant();
+
+        String orderId = createOrderForUser(session, "orders-cancel-paid@vk.com");
+        // After initiate: committed_qty = baseline + 1 (reservation created)
+        assertThat(committedQtyForVerifiedVariant()).isEqualTo(committedBaseline + 1);
+
+        payOrder(session, orderId);
+        // After pay: committed_qty unchanged (reservations flip to CONSUMED, no qty change)
+        assertThat(committedQtyForVerifiedVariant()).isEqualTo(committedBaseline + 1);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledAt").exists());
+
+        // After cancel: committed_qty returned to baseline
+        assertThat(committedQtyForVerifiedVariant()).isEqualTo(committedBaseline);
+        assertThat(loadOrder(orderId).getStatus()).isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("cancel_when_paid_but_lazy_transition_to_processing_returns_409")
+    void cancel_when_paid_but_lazy_transition_to_processing_returns_409() throws Exception {
+        Cookie session = loginAs("orders-cancel-lazy@vk.com");
+        String orderId = createOrderForUser(session, "orders-cancel-lazy@vk.com");
+        payOrder(session, orderId);
+        setOrderPaidState(orderId, OrderStatus.PAID, LocalDateTime.now().minusMinutes(70));
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel").cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("ORDER_NOT_CANCELLABLE"))
+                .andExpect(jsonPath("$.currentStatus").value("PROCESSING"));
+
+        assertThat(loadOrder(orderId).getStatus()).isEqualTo(OrderStatus.PROCESSING);
+    }
+
+    @Test
+    @DisplayName("cancel_when_already_processing_returns_409")
+    void cancel_when_already_processing_returns_409() throws Exception {
+        Cookie session = loginAs("orders-cancel-processing@vk.com");
+        String orderId = createOrderForUser(session, "orders-cancel-processing@vk.com");
+        payOrder(session, orderId);
+        setOrderPaidState(orderId, OrderStatus.PROCESSING, LocalDateTime.now().minusMinutes(90));
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel").cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("ORDER_NOT_CANCELLABLE"))
+                .andExpect(jsonPath("$.currentStatus").value("PROCESSING"));
+    }
+
+    @Test
+    @DisplayName("cancel_when_already_cancelled_returns_409")
+    void cancel_when_already_cancelled_returns_409() throws Exception {
+        Cookie session = loginAs("orders-cancel-already@vk.com");
+        String orderId = createOrderForUser(session, "orders-cancel-already@vk.com");
+        payOrder(session, orderId);
+        Order order = loadOrder(orderId);
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(LocalDateTime.now());
+        orderRepository.save(order);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel").cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("ORDER_NOT_CANCELLABLE"))
+                .andExpect(jsonPath("$.currentStatus").value("CANCELLED"));
+    }
+
+    @Test
+    @DisplayName("cancel_by_non_owner_returns_404")
+    void cancel_by_non_owner_returns_404() throws Exception {
+        Cookie sessionA = loginAs("orders-cancel-owner@vk.com");
+        String orderId = createOrderForUser(sessionA, "orders-cancel-owner@vk.com");
+        payOrder(sessionA, orderId);
+
+        Cookie sessionB = loginAs("orders-cancel-other@vk.com");
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel").cookie(sessionB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("get_order_persists_lazy_transition_to_db")
+    void get_order_persists_lazy_transition_to_db() throws Exception {
+        Cookie session = loginAs("orders-lazy-persist@vk.com");
+        String orderId = createOrderForUser(session, "orders-lazy-persist@vk.com");
+        payOrder(session, orderId);
+        setOrderPaidState(orderId, OrderStatus.PAID, LocalDateTime.now().minusHours(5));
+
+        mockMvc.perform(get("/api/orders/" + orderId).cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+
+        orderRepository.flush();
+        assertThat(loadOrder(orderId).getStatus()).isEqualTo(OrderStatus.DELIVERED);
     }
 }

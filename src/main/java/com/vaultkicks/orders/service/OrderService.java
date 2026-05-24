@@ -4,6 +4,9 @@ import com.vaultkicks.auth.repository.UserRepository;
 import com.vaultkicks.catalog.entity.Product;
 import com.vaultkicks.catalog.entity.ProductImage;
 import com.vaultkicks.catalog.entity.SizeVariant;
+import com.vaultkicks.catalog.repository.SizeVariantRepository;
+import com.vaultkicks.common.enums.OrderStatus;
+import com.vaultkicks.common.exception.OrderNotCancellableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.orders.dto.OrderDetailResponse;
 import com.vaultkicks.orders.dto.OrderSummaryResponse;
@@ -18,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -25,27 +29,62 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional(readOnly = true)
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final SizeVariantRepository sizeVariantRepository;
+    private final OrderStatusResolver orderStatusResolver;
 
+    @Transactional
     public Page<OrderSummaryResponse> getOrders(String userEmail, Pageable pageable) {
         UUID userId = resolveUserId(userEmail);
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable)
-                .map(this::toSummary);
+                .map(order -> {
+                    orderStatusResolver.resolveAndPersistIfChanged(order);
+                    return toSummary(order);
+                });
     }
 
+    @Transactional
     public OrderDetailResponse getOrder(String userEmail, UUID orderId) {
         UUID userId = resolveUserId(userEmail);
         Order order = orderRepository.findWithDetailsById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
-        // Authorization: customer can only see their own orders.
         if (!order.getUser().getId().equals(userId)) {
-            // Don't leak existence to other users — same response as not-found.
             throw new ResourceNotFoundException("Order not found: " + orderId);
         }
+        orderStatusResolver.resolveAndPersistIfChanged(order);
+        return toDetailResponse(order);
+    }
+
+    @Transactional
+    public OrderDetailResponse cancelOrder(String userEmail, UUID orderId) {
+        UUID userId = resolveUserId(userEmail);
+        Order order = orderRepository.findWithDetailsById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if (!order.getUser().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Order not found: " + orderId);
+        }
+
+        orderStatusResolver.resolveAndPersistIfChanged(order);
+
+        if (order.getStatus() != OrderStatus.PAID) {
+            throw new OrderNotCancellableException(order.getStatus());
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(LocalDateTime.now());
+
+        for (OrderItem item : order.getItems()) {
+            SizeVariant variant = item.getSizeVariant();
+            variant.setCommittedQty(variant.getCommittedQty() - item.getQuantity());
+            sizeVariantRepository.save(variant);
+        }
+
+        orderRepository.save(order);
+        log.info("Order CANCELLED by customer [orderId={}, userId={}]", order.getId(), userId);
+
         return toDetailResponse(order);
     }
 
@@ -91,6 +130,7 @@ public class OrderService {
                 order.getShippingAddressSnapshot(),
                 order.getCreatedAt(),
                 order.getPaidAt(),
+                order.getCancelledAt(),
                 items,
                 payments
         );

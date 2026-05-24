@@ -85,6 +85,9 @@ public class Order extends BaseEntity {
     @Column(name = "paid_at", columnDefinition = "DATETIME(6)")
     private LocalDateTime paidAt;
 
+    @Column(name = "cancelled_at", columnDefinition = "DATETIME(3)")
+    private LocalDateTime cancelledAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private Set<OrderItem> items = new HashSet<>();

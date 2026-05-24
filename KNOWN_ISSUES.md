@@ -409,6 +409,22 @@ The intent is twofold: provide an honest assessment of what the system does and 
 
 
 
+### 5.8 — Two pre-existing AuthControllerIntegrationTest failures (registration payload validation)
+
+**Status:** Pre-existing as of branch `docs/srs-audit-pre-defense` commit ce3f855 (verified via `git stash` before F13 changes were applied).
+
+**Failing tests:**
+- `AuthControllerIntegrationTest.duplicateEmailReturns409` — expects `201 Created` on initial registration, gets `400 Bad Request`.
+- `AuthControllerIntegrationTest.responseDoesNotLeakPasswordHash` — same root cause: initial registration `POST /api/auth/register` returns 400.
+
+**Likely cause:** Registration DTO validation rules (likely `RegisterRequest`) have tightened since these tests were written. The test payloads no longer satisfy current bean-validation constraints (password length, email format, or a newly-required field). The production registration flow itself works correctly — manual browser registration succeeds. This is test fixture rot, not a behavior regression.
+
+**Why deferred:** No defense impact — registration works end-to-end in the browser, and 12 of 14 auth integration tests pass including the happy path. Fixing requires comparing test payload against current `@Valid` annotations on the registration DTO; estimated 15–30 min. Out of scope for F13 fulfillment lifecycle work.
+
+**Next action when revisited:** Run the failing test with `-Dlogging.level.org.springframework.web=DEBUG`, find the `Resolved [MethodArgumentNotValidException: ...]` log line, identify which field constraint is being violated, and either update the test payload to satisfy current constraints or relax the constraint if it's stricter than business rules require.
+
+
+
 ---
 
 

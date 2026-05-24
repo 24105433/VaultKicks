@@ -6,6 +6,7 @@ import com.vaultkicks.common.exception.EmptyCartException;
 import com.vaultkicks.common.exception.InvalidCurrentPasswordException;
 import com.vaultkicks.common.exception.IdempotencyConflictException;
 import com.vaultkicks.common.exception.InsufficientStockException;
+import com.vaultkicks.common.exception.OrderNotCancellableException;
 import com.vaultkicks.common.exception.OrderNotPayableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
@@ -125,6 +126,21 @@ public class GlobalExceptionHandler {
             OrderNotPayableException ex, HttpServletRequest request) {
         log.warn("Order not payable [path={}, message={}]", request.getRequestURI(), ex.getMessage());
         return build(HttpStatus.CONFLICT, "ORDER_NOT_PAYABLE", ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(OrderNotCancellableException.class)
+    public ResponseEntity<Map<String, Object>> handleOrderNotCancellable(
+            OrderNotCancellableException ex, HttpServletRequest request) {
+        log.warn("Order not cancellable [path={}, currentStatus={}]",
+                request.getRequestURI(), ex.getCurrentStatus());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("errorCode", "ORDER_NOT_CANCELLABLE");
+        body.put("message", ex.getMessage());
+        body.put("currentStatus", ex.getCurrentStatus().name());
+        body.put("path", request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     @ExceptionHandler(Exception.class)

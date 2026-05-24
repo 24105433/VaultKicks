@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,5 +40,12 @@ public class OrderController {
             @PathVariable UUID id,
             Authentication authentication) {
         return ResponseEntity.ok(orderService.getOrder(authentication.getName(), id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<OrderDetailResponse> cancelOrder(
+            @PathVariable UUID id,
+            Authentication authentication) {
+        return ResponseEntity.ok(orderService.cancelOrder(authentication.getName(), id));
     }
 }

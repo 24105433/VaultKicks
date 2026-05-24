@@ -17,6 +17,7 @@ public record OrderDetailResponse(
         String shippingAddress,
         LocalDateTime createdAt,
         LocalDateTime paidAt,
+        LocalDateTime cancelledAt,
         List<OrderItemDetail> items,
         List<PaymentAttempt> payments
 ) {

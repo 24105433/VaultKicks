@@ -5,5 +5,8 @@ public enum OrderStatus {
     PAID,
     FAILED,
     EXPIRED,
-    CANCELLED
+    CANCELLED,
+    PROCESSING,
+    SHIPPED,
+    DELIVERED
 }
