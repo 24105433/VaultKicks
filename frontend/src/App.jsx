@@ -19,6 +19,7 @@ import CheckoutPage from './pages/CheckoutPage.jsx';
 import HowItWorksPage from './pages/HowItWorksPage.jsx';
 import TermsOfUsePage from './pages/TermsOfUsePage.jsx';
 import ContactPage from './pages/ContactPage.jsx';
+import SupportReportPage from './pages/SupportReportPage.jsx';
 import RequireAuth from './routes/RequireAuth.jsx';
 import RequireRole from './routes/RequireRole.jsx';
 import AdminLayout from './components/admin/AdminLayout.jsx';
@@ -78,6 +79,14 @@ export default function App() {
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/terms" element={<TermsOfUsePage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route
+            path="/support/report"
+            element={
+              <RequireAuth>
+                <SupportReportPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/cart" element={<CartPage />} />
           <Route
             path="/checkout"

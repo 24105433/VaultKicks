@@ -67,7 +67,8 @@ public class SecurityConfig {
                     "/api/cart/**",
                     "/api/checkout/**",
                     "/api/orders/**",
-                    "/api/addresses/**"
+                    "/api/addresses/**",
+                    "/api/support/**"
                 )
             )
             .sessionManagement(session -> session

@@ -10,11 +10,13 @@ import com.vaultkicks.common.exception.OrderNotCancellableException;
 import com.vaultkicks.common.exception.OrderNotPayableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.common.exception.WeakPasswordException;
+import com.vaultkicks.support.exception.EmailSendFailedException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -65,6 +67,15 @@ public class GlobalExceptionHandler {
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED",
                 "Request validation failed", request, errors);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleNotReadable(
+            HttpMessageNotReadableException ex, HttpServletRequest request) {
+        log.warn("Malformed request body at {}: {}",
+                request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED",
+                "Request body could not be parsed", request, null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -141,6 +152,14 @@ public class GlobalExceptionHandler {
         body.put("currentStatus", ex.getCurrentStatus().name());
         body.put("path", request.getRequestURI());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(EmailSendFailedException.class)
+    public ResponseEntity<ErrorResponse> handleEmailSendFailed(
+            EmailSendFailedException ex, HttpServletRequest request) {
+        log.warn("Email send failed at {}: {}", request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.BAD_GATEWAY, "EMAIL_SEND_FAILED",
+                ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(Exception.class)

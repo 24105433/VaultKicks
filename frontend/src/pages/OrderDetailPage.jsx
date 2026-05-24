@@ -2,12 +2,30 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { useCartStore } from '../stores/cartStore.js';
-import { getOrder } from '../api/orders.js';
+import { cancelOrder, getOrder } from '../api/orders.js';
 import { addCartItem } from '../api/cart.js';
 import { formatPeso } from '../utils/formatters.js';
 import OrderStatusPill from '../components/orders/OrderStatusPill.jsx';
+import ShippingProgress from '../components/orders/ShippingProgress.jsx';
+import Modal from '../components/Modal.jsx';
 
 const RESERVATION_TTL_MINUTES = 15;
+const CANCEL_WINDOW_MS = 60 * 60 * 1000;
+
+const FULFILLMENT_STATUSES = new Set([
+  'PAID',
+  'PROCESSING',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+]);
+
+const PILL_HEADER_STATUSES = new Set(['PENDING_PAYMENT', 'FAILED', 'EXPIRED']);
+
+function isWithinCancelWindow(paidAt) {
+  if (!paidAt) return false;
+  return Date.now() < new Date(paidAt).getTime() + CANCEL_WINDOW_MS;
+}
 
 export default function OrderDetailPage() {
   const { orderId } = useParams();
@@ -22,6 +40,11 @@ export default function OrderDetailPage() {
   const [buyAgainItemId, setBuyAgainItemId] = useState(null);
   const [buyAgainMessages, setBuyAgainMessages] = useState({});
   const [dismissedPlacedBanner, setDismissedPlacedBanner] = useState(false);
+
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
+  const [cancelToast, setCancelToast] = useState(false);
 
   const placedFromQuery = searchParams.get('placed') === 'true';
 
@@ -50,6 +73,12 @@ export default function OrderDetailPage() {
     return () => { cancelled = true; };
   }, [orderId, authStatus]);
 
+  useEffect(() => {
+    if (!cancelToast) return undefined;
+    const t = setTimeout(() => setCancelToast(false), 4000);
+    return () => clearTimeout(t);
+  }, [cancelToast]);
+
   const handleBuyAgain = async (item) => {
     setBuyAgainItemId(item.id);
     setBuyAgainMessages((prev) => ({ ...prev, [item.id]: null }));
@@ -73,6 +102,32 @@ export default function OrderDetailPage() {
       }));
     } finally {
       setBuyAgainItemId(null);
+    }
+  };
+
+  const openCancelModal = () => {
+    setCancelError(null);
+    setCancelModalOpen(true);
+  };
+
+  const handleConfirmCancel = async () => {
+    setCancelError(null);
+    setCancelling(true);
+    try {
+      const updated = await cancelOrder(orderId);
+      setOrder(updated);
+      setCancelModalOpen(false);
+      setCancelToast(true);
+    } catch (e) {
+      if (e.status === 409 && e.errorCode === 'ORDER_NOT_CANCELLABLE') {
+        setCancelError(
+          'This order can no longer be cancelled — it has already started shipping. Please refresh the page.',
+        );
+      } else {
+        setCancelError('Could not cancel order. Please try again.');
+      }
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -110,6 +165,11 @@ export default function OrderDetailPage() {
   const failedPayment = order.payments?.find((p) => p.status === 'FAILED');
   const showPlacedBanner = placedFromQuery && !dismissedPlacedBanner && order?.status === 'PAID';
 
+  const showFulfillmentProgress = FULFILLMENT_STATUSES.has(order.status);
+  const showHeaderPill = PILL_HEADER_STATUSES.has(order.status);
+  const showCancelButton =
+    order.status === 'PAID' && isWithinCancelWindow(order.paidAt);
+
   const dismissPlacedBanner = () => {
     setDismissedPlacedBanner(true);
     navigate(`/orders/${orderId}`, { replace: true });
@@ -140,6 +200,17 @@ export default function OrderDetailPage() {
         </div>
       )}
 
+      {cancelToast && (
+        <div
+          className="mb-6 rounded-lg border border-success/30 bg-success-soft px-4 py-3"
+          role="status"
+        >
+          <p className="text-sm text-success font-medium">
+            Order cancelled. Stock returned to inventory.
+          </p>
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold mb-1 text-ink">Order #{order.id.slice(0, 8)}</h1>
@@ -147,8 +218,29 @@ export default function OrderDetailPage() {
             Placed {new Date(order.createdAt).toLocaleString()}
           </p>
         </div>
-        <OrderStatusPill status={order.status} />
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          {showHeaderPill && <OrderStatusPill status={order.status} />}
+          {showCancelButton && (
+            <button
+              type="button"
+              onClick={openCancelModal}
+              className="btn-secondary text-danger"
+            >
+              Cancel order
+            </button>
+          )}
+        </div>
       </div>
+
+      {showFulfillmentProgress && (
+        <ShippingProgress status={order.status} cancelledAt={order.cancelledAt} />
+      )}
+
+      {cancelError && !cancelModalOpen && (
+        <div className="bg-danger-soft border border-danger/30 rounded-lg p-4 mb-6">
+          <p className="text-sm text-danger">{cancelError}</p>
+        </div>
+      )}
 
       {order.status === 'PENDING_PAYMENT' && reservationActive && (
         <div className="bg-warning-soft border border-warning/30 rounded-lg p-4 mb-6 flex items-start justify-between gap-4">
@@ -307,6 +399,45 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={cancelModalOpen}
+        onClose={() => {
+          if (!cancelling) {
+            setCancelModalOpen(false);
+            setCancelError(null);
+          }
+        }}
+        title="Cancel order"
+      >
+        <p className="text-sm text-ink-soft mb-4">
+          Cancel this order? Your stock will be returned to inventory and this cannot be undone.
+        </p>
+        {cancelError && cancelModalOpen && (
+          <p className="text-sm text-danger mb-4">{cancelError}</p>
+        )}
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setCancelModalOpen(false);
+              setCancelError(null);
+            }}
+            disabled={cancelling}
+            className="btn-secondary"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmCancel}
+            disabled={cancelling}
+            className="btn-primary"
+          >
+            {cancelling ? 'Cancelling…' : 'Confirm'}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

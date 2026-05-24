@@ -424,7 +424,26 @@ The intent is twofold: provide an honest assessment of what the system does and 
 **Next action when revisited:** Run the failing test with `-Dlogging.level.org.springframework.web=DEBUG`, find the `Resolved [MethodArgumentNotValidException: ...]` log line, identify which field constraint is being violated, and either update the test payload to satisfy current constraints or relax the constraint if it's stricter than business rules require.
 
 
+## 5.9 — Problem Reports require SMTP env vars to send mail
 
+**Status:** Feature complete, environment-dependent.
+
+`POST /api/support/problem-report` (F13 Step 4) is wired end-to-end: form validation, controller, `JavaMailSender` integration, structured 502 error response on send failure. Local development does not set `MAIL_USERNAME` / `MAIL_PASSWORD` environment variables, so submissions currently return 502 `EMAIL_SEND_FAILED` and the UI shows "Something went wrong."
+
+**Resolution for production:** Set the following environment variables before starting the application:
+- `MAIL_ENABLED=true`
+- `MAIL_HOST=smtp.gmail.com`
+- `MAIL_PORT=587`
+- `MAIL_USERNAME=<sending-gmail-address>`
+- `MAIL_PASSWORD=<gmail-app-password-16-chars>`
+- `MAIL_FROM=<sending-gmail-address>`
+- `SUPPORT_EMAIL_TO=<receiving-gmail-address>`
+
+Gmail requires an App Password (not the account password) for SMTP since 2022. Generate at https://myaccount.google.com/apppasswords (2-Step Verification must be enabled first).
+
+**For Railway deployment:** Set the same variables in the Railway dashboard's Variables tab.
+
+**Defense narrative:** "The Report a Problem feature is implemented and tested. SMTP credentials are configured at deployment time as environment variables — the existing notification system (welcome emails, order confirmations) uses the same pattern."
 ---
 
 

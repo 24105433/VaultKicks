@@ -15,6 +15,10 @@ spring:
           starttls:
             enable: true
 
+support:
+  email:
+    to: ${SUPPORT_EMAIL_TO:vaultkicks.support@gmail.com}
+
 vaultkicks:
   app:
     base-url: ${APP_BASE_URL:http://localhost:5173}
