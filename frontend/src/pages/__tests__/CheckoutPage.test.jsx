@@ -240,7 +240,7 @@ describe('CheckoutPage (F12)', () => {
     vi.mocked(checkoutApi.payOrder).mockResolvedValue({
       orderId: ORDER_ID,
       orderStatus: 'PAID',
-      paymentStatus: 'SUCCEEDED',
+      paymentStatus: 'AUTHORIZED',
       mockTransactionId: 'tx-1',
       errorCode: null,
       amount: 10500,
@@ -411,7 +411,7 @@ describe('CheckoutPage (F12)', () => {
     vi.mocked(checkoutApi.payOrder).mockResolvedValue({
       orderId: ORDER_ID,
       orderStatus: 'PAID',
-      paymentStatus: 'SUCCEEDED',
+      paymentStatus: 'AUTHORIZED',
       mockTransactionId: 'tx-1',
       errorCode: null,
       amount: 15554,

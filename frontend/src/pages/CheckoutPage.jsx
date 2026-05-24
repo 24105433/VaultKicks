@@ -365,7 +365,7 @@ export default function CheckoutPage() {
       });
       return false;
     }
-    if (pay.orderStatus === 'PAID' && pay.paymentStatus === 'SUCCEEDED') {
+    if (pay.orderStatus === 'PAID' && pay.paymentStatus === 'AUTHORIZED') {
       await loadCart();
       setActiveOrderId(null);
       setOrderSnapshot(null);
@@ -626,7 +626,9 @@ export default function CheckoutPage() {
       </section>
 
       {(hasAddresses || activeOrderId) && (
-        <button
+        <>
+          {/* TODO F14 Step 3: replace hardcoded CREDIT_CARD default in checkout.js with selector value */}
+          <button
           type="button"
           onClick={handlePlaceOrder}
           disabled={!canSubmit}
@@ -640,6 +642,7 @@ export default function CheckoutPage() {
                 ? 'Calculating…'
                 : `Place Order — ${formatPeso(orderPayTotal)}`}
         </button>
+        </>
       )}
 
       <Link

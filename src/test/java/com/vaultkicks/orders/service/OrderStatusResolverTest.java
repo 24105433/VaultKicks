@@ -20,11 +20,17 @@ class OrderStatusResolverTest {
     @Mock
     private com.vaultkicks.orders.repository.OrderRepository orderRepository;
 
+    @Mock
+    private com.vaultkicks.orders.repository.PaymentRepository paymentRepository;
+
+    @Mock
+    private MockPaymentService mockPaymentService;
+
     private OrderStatusResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new OrderStatusResolver(orderRepository);
+        resolver = new OrderStatusResolver(orderRepository, paymentRepository, mockPaymentService);
     }
 
     @Test

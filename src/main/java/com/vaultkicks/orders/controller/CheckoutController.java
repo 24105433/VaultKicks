@@ -2,6 +2,7 @@ package com.vaultkicks.orders.controller;
 
 import com.vaultkicks.orders.dto.InitiateCheckoutRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutResponse;
+import com.vaultkicks.orders.dto.PayOrderRequest;
 import com.vaultkicks.orders.dto.PayOrderResponse;
 import com.vaultkicks.orders.dto.QuoteShippingRequest;
 import com.vaultkicks.orders.dto.QuoteShippingResponse;
@@ -52,8 +53,9 @@ public class CheckoutController {
     @PostMapping("/{orderId}/pay")
     public ResponseEntity<PayOrderResponse> pay(
             @PathVariable UUID orderId,
+            @Valid @RequestBody PayOrderRequest request,
             Authentication authentication) {
-        PayOrderResponse response = checkoutService.payOrder(authentication.getName(), orderId);
+        PayOrderResponse response = checkoutService.payOrder(authentication.getName(), orderId, request);
         return ResponseEntity.ok(response);
     }
 

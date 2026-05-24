@@ -43,6 +43,8 @@ class OrderControllerIntegrationTest {
 
     private static final String VERIFIED_VARIANT_ID = "a1000001-1111-1111-1111-111111111102";
 
+    private static final String PAY_BODY_CREDIT_CARD = "{\"paymentMethod\":\"CREDIT_CARD\"}";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -131,7 +133,10 @@ class OrderControllerIntegrationTest {
     }
 
     private void payOrder(Cookie session, String orderId) throws Exception {
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderStatus").value("PAID"));
     }

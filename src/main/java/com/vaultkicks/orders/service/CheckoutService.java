@@ -10,6 +10,7 @@ import com.vaultkicks.cart.repository.CartRepository;
 import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.SizeVariantRepository;
 import com.vaultkicks.common.enums.OrderStatus;
+import com.vaultkicks.common.enums.PaymentMethod;
 import com.vaultkicks.common.enums.PaymentStatus;
 import com.vaultkicks.common.enums.ReservationStatus;
 import com.vaultkicks.common.exception.BusinessException;
@@ -22,6 +23,7 @@ import com.vaultkicks.notification.service.EmailNotificationService;
 import com.vaultkicks.orders.dto.CheckoutLineRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutRequest;
 import com.vaultkicks.orders.dto.InitiateCheckoutResponse;
+import com.vaultkicks.orders.dto.PayOrderRequest;
 import com.vaultkicks.orders.dto.PayOrderResponse;
 import com.vaultkicks.orders.dto.QuoteShippingRequest;
 import com.vaultkicks.orders.dto.QuoteShippingResponse;
@@ -336,12 +338,13 @@ public class CheckoutService {
      * <ul>
      *   <li>Verify order ownership and state</li>
      *   <li>Verify reservations haven't expired (if any have, fail the order)</li>
-     *   <li>Charge mock payment</li>
-     *   <li>On success: mark Order PAID, mark reservations CONSUMED, set paid_at</li>
+     *   <li>Authorize mock payment (F14: funds held, not captured until cancel window closes)</li>
+     *   <li>On success: mark Order PAID, payment AUTHORIZED, mark reservations CONSUMED, set paid_at</li>
      *   <li>On failure: mark Order FAILED, decrement committed_qty, mark reservations EXPIRED</li>
      * </ul>
      */
-    public PayOrderResponse payOrder(String userEmail, UUID orderId) {
+    public PayOrderResponse payOrder(String userEmail, UUID orderId, PayOrderRequest request) {
+        PaymentMethod paymentMethod = request.paymentMethod();
         User user = loadUser(userEmail);
 
         Order order = orderRepository.findById(orderId)
@@ -373,46 +376,27 @@ public class CheckoutService {
                     OrderStatus.EXPIRED,
                     null,
                     null,
+                    null,
                     "RESERVATION_EXPIRED",
                     order.getTotalAmount(),
                     null
             );
         }
 
-        // Charge.
-        var result = paymentService.charge(order.getId(), order.getTotalAmount());
+        AuthorizeResult result = paymentService.authorize(order.getId(), order.getTotalAmount());
 
         Payment payment = Payment.builder()
                 .order(order)
                 .amount(order.getTotalAmount())
-                .status(result.succeeded() ? PaymentStatus.SUCCEEDED : PaymentStatus.FAILED)
+                .status(result.authorized() ? PaymentStatus.AUTHORIZED : PaymentStatus.FAILED)
+                .paymentMethod(paymentMethod)
                 .mockTransactionId(result.transactionId())
                 .build();
         order.getPayments().add(payment);
         paymentRepository.save(payment);
 
-        if (result.succeeded()) {
-            // Consume reservations — committed_qty stays incremented permanently.
-            for (Reservation r : activeReservations) {
-                r.setStatus(ReservationStatus.CONSUMED);
-            }
-            order.setStatus(OrderStatus.PAID);
-            order.setPaidAt(LocalDateTime.now());
-            orderRepository.save(order);
-            removeOrderedItemsFromCart(order);
-            log.info("Order PAID [orderId={}, txId={}]", order.getId(), result.transactionId());
-            scheduleOrderConfirmationEmailAfterCommit(order.getId());
-            return new PayOrderResponse(
-                    order.getId(),
-                    OrderStatus.PAID,
-                    PaymentStatus.SUCCEEDED,
-                    result.transactionId(),
-                    null,
-                    order.getTotalAmount(),
-                    order.getPaidAt()
-            );
-        } else {
-            // Release reservations and revert committed_qty.
+        // Currently unreachable with mock (100% authorize success). Retained for production gateway integration.
+        if (!result.authorized()) {
             for (Reservation r : activeReservations) {
                 r.setStatus(ReservationStatus.EXPIRED);
                 SizeVariant v = r.getSizeVariant();
@@ -426,12 +410,34 @@ public class CheckoutService {
                     order.getId(),
                     OrderStatus.FAILED,
                     PaymentStatus.FAILED,
+                    paymentMethod,
                     null,
                     result.errorCode(),
                     order.getTotalAmount(),
                     null
             );
         }
+
+        // Consume reservations — committed_qty stays incremented permanently.
+        for (Reservation r : activeReservations) {
+            r.setStatus(ReservationStatus.CONSUMED);
+        }
+        order.setStatus(OrderStatus.PAID);
+        order.setPaidAt(LocalDateTime.now());
+        orderRepository.save(order);
+        removeOrderedItemsFromCart(order);
+        log.info("Order PAID (payment authorized) [orderId={}, txId={}]", order.getId(), result.transactionId());
+        scheduleOrderConfirmationEmailAfterCommit(order.getId());
+        return new PayOrderResponse(
+                order.getId(),
+                OrderStatus.PAID,
+                PaymentStatus.AUTHORIZED,
+                paymentMethod,
+                result.transactionId(),
+                null,
+                order.getTotalAmount(),
+                order.getPaidAt()
+        );
     }
 
     // ---------- Helpers ----------

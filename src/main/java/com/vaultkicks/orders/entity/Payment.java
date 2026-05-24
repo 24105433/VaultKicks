@@ -1,5 +1,6 @@
 package com.vaultkicks.orders.entity;
 
+import com.vaultkicks.common.enums.PaymentMethod;
 import com.vaultkicks.common.enums.PaymentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -50,8 +51,15 @@ public class Payment {
     @Column(nullable = false, length = 16)
     private PaymentStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 20)
+    private PaymentMethod paymentMethod;
+
     @Column(name = "mock_transaction_id", length = 64)
     private String mockTransactionId;
+
+    @Column(name = "captured_at", columnDefinition = "DATETIME(3)")
+    private LocalDateTime capturedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME(6)")
     private LocalDateTime createdAt;

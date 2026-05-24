@@ -1,6 +1,7 @@
 package com.vaultkicks.orders.dto;
 
 import com.vaultkicks.common.enums.OrderStatus;
+import com.vaultkicks.common.enums.PaymentMethod;
 import com.vaultkicks.common.enums.PaymentStatus;
 
 import java.math.BigDecimal;
@@ -11,8 +12,9 @@ public record PayOrderResponse(
         UUID orderId,
         OrderStatus orderStatus,
         PaymentStatus paymentStatus,
-        String mockTransactionId,    // null on failure
-        String errorCode,            // null on success, e.g. "MOCK_PAYMENT_DECLINED"
+        PaymentMethod paymentMethod,
+        String mockTransactionId,
+        String errorCode,
         BigDecimal amount,
-        LocalDateTime paidAt          // null on failure
+        LocalDateTime paidAt
 ) {}

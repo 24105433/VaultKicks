@@ -50,6 +50,8 @@ class CheckoutControllerIntegrationTest {
     private static final String AJ1_US8_VARIANT_ID = "a1000001-1111-1111-1111-111111111101";
     private static final String PENDING_VARIANT_ID = "a4000004-4444-4444-4444-444444444401";  // Dunk Panda US 9
 
+    private static final String PAY_BODY_CREDIT_CARD = "{\"paymentMethod\":\"CREDIT_CARD\"}";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -269,10 +271,14 @@ class CheckoutControllerIntegrationTest {
         String orderId = objectMapper.readTree(initiate.getResponse().getContentAsString())
                 .get("orderId").asText();
 
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderStatus").value("PAID"))
-                .andExpect(jsonPath("$.paymentStatus").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.paymentStatus").value("AUTHORIZED"))
+                .andExpect(jsonPath("$.paymentMethod").value("CREDIT_CARD"))
                 .andExpect(jsonPath("$.mockTransactionId").exists())
                 .andExpect(jsonPath("$.paidAt").exists());
     }
@@ -296,11 +302,17 @@ class CheckoutControllerIntegrationTest {
                 .get("orderId").asText();
 
         // First pay succeeds.
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isOk());
 
         // Second pay rejected.
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("ORDER_NOT_PAYABLE"));
     }
@@ -311,7 +323,10 @@ class CheckoutControllerIntegrationTest {
         Cookie session = loginAsCustomer();
         String fakeOrderId = UUID.randomUUID().toString();
 
-        mockMvc.perform(post("/api/checkout/" + fakeOrderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + fakeOrderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isNotFound());
     }
 
@@ -362,7 +377,10 @@ class CheckoutControllerIntegrationTest {
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.totalItemCount").value(2));
 
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderStatus").value("PAID"));
 
@@ -538,7 +556,10 @@ class CheckoutControllerIntegrationTest {
                 .get("orderId").asText();
 
         long logsBefore = notificationLogRepository.count();
-        mockMvc.perform(post("/api/checkout/" + orderId + "/pay").cookie(session))
+        mockMvc.perform(post("/api/checkout/" + orderId + "/pay")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAY_BODY_CREDIT_CARD))
                 .andExpect(status().isOk());
 
         assertThat(notificationLogRepository.count()).isEqualTo(logsBefore + 1);

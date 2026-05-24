@@ -30,8 +30,8 @@ export function initiateCheckout({ addressId, items }) {
   );
 }
 
-export function payOrder(orderId) {
-  return api.post(`/checkout/${orderId}/pay`, {});
+export function payOrder(orderId, paymentMethod = 'CREDIT_CARD') {
+  return api.post(`/checkout/${orderId}/pay`, { paymentMethod });
 }
 
 /** POST /api/checkout/quote-shipping — shipping quote for cart subtotal + address. */

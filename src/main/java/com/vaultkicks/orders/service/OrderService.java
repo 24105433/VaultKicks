@@ -6,6 +6,7 @@ import com.vaultkicks.catalog.entity.ProductImage;
 import com.vaultkicks.catalog.entity.SizeVariant;
 import com.vaultkicks.catalog.repository.SizeVariantRepository;
 import com.vaultkicks.common.enums.OrderStatus;
+import com.vaultkicks.common.enums.PaymentStatus;
 import com.vaultkicks.common.exception.OrderNotCancellableException;
 import com.vaultkicks.common.exception.ResourceNotFoundException;
 import com.vaultkicks.orders.dto.OrderDetailResponse;
@@ -14,6 +15,7 @@ import com.vaultkicks.orders.entity.Order;
 import com.vaultkicks.orders.entity.OrderItem;
 import com.vaultkicks.orders.entity.Payment;
 import com.vaultkicks.orders.repository.OrderRepository;
+import com.vaultkicks.orders.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -34,7 +37,9 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final SizeVariantRepository sizeVariantRepository;
+    private final PaymentRepository paymentRepository;
     private final OrderStatusResolver orderStatusResolver;
+    private final MockPaymentService mockPaymentService;
 
     @Transactional
     public Page<OrderSummaryResponse> getOrders(String userEmail, Pageable pageable) {
@@ -75,6 +80,8 @@ public class OrderService {
 
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(LocalDateTime.now());
+
+        voidAuthorizedPaymentIfPresent(order);
 
         for (OrderItem item : order.getItems()) {
             SizeVariant variant = item.getSizeVariant();
@@ -161,12 +168,32 @@ public class OrderService {
         );
     }
 
+    private void voidAuthorizedPaymentIfPresent(Order order) {
+        findLatestAuthorizedPayment(order).ifPresent(payment -> {
+            mockPaymentService.voidAuthorization(payment.getMockTransactionId());
+            payment.setStatus(PaymentStatus.CANCELLED);
+            paymentRepository.save(payment);
+            log.info(
+                    "Payment authorization voided on cancel [orderId={}, paymentId={}]",
+                    order.getId(),
+                    payment.getId());
+        });
+    }
+
+    private static Optional<Payment> findLatestAuthorizedPayment(Order order) {
+        return order.getPayments().stream()
+                .filter(p -> p.getStatus() == PaymentStatus.AUTHORIZED)
+                .max(Comparator.comparing(Payment::getCreatedAt));
+    }
+
     private OrderDetailResponse.PaymentAttempt toPaymentAttempt(Payment payment) {
         return new OrderDetailResponse.PaymentAttempt(
                 payment.getId(),
                 payment.getStatus(),
+                payment.getPaymentMethod(),
                 payment.getAmount(),
                 payment.getMockTransactionId(),
+                payment.getCapturedAt(),
                 payment.getCreatedAt()
         );
     }
