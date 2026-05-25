@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { listAdminOrders, getAdminOrder } from '../../api/admin.js';
 import { formatPeso } from '../../utils/formatters.js';
 import OrderStatusPill from '../../components/orders/OrderStatusPill.jsx';
+import PaymentStatusBadge, { getLatestPayment, PaymentMethodLine } from '../../components/orders/PaymentStatusBadge.jsx';
 
 // TODO: Phase 12 fulfillment — once backend supports order state transitions
 // (PROCESSING/SHIPPED/DELIVERED), add a status-update action panel here showing
@@ -78,7 +79,7 @@ export default function AdminOrderDetailPage() {
 
   if (!detail) return null;
 
-  const successfulPayment = detail.payments?.find((p) => p.status === 'SUCCEEDED');
+  const displayPayment = getLatestPayment(detail.payments);
   const failedPayment = detail.payments?.find((p) => p.status === 'FAILED');
 
   return (
@@ -159,14 +160,21 @@ export default function AdminOrderDetailPage() {
 
       <div className="bg-white border border-cream-border rounded-lg p-6 mb-6">
         <h2 className="font-semibold mb-3">Payment</h2>
-        {successfulPayment ? (
+        {displayPayment ? (
           <>
-            <p className="text-sm text-ink">
-              Mock transaction:{' '}
-              <span className="font-mono text-xs text-ink-soft">
-                {successfulPayment.mockTransactionId}
-              </span>
-            </p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm text-ink-soft">Payment status:</span>
+              <PaymentStatusBadge status={displayPayment.status} />
+            </div>
+            <PaymentMethodLine paymentMethod={displayPayment.paymentMethod} />
+            {displayPayment.mockTransactionId && (
+              <p className="text-sm text-ink mt-2">
+                Mock transaction:{' '}
+                <span className="font-mono text-xs text-ink-soft">
+                  {displayPayment.mockTransactionId}
+                </span>
+              </p>
+            )}
             {detail.paidAt && (
               <p className="text-xs text-ink-soft mt-1">
                 Paid {new Date(detail.paidAt).toLocaleString()}

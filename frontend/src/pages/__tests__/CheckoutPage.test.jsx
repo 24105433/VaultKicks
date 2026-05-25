@@ -65,6 +65,31 @@ function renderCheckout(initialPath = '/checkout') {
   );
 }
 
+async function fillCreditCardPayment(user) {
+  await user.click(screen.getByRole('button', { name: 'Credit Card' }));
+  await user.type(screen.getByLabelText(/card number/i), '4111111111111111');
+  await user.type(screen.getByLabelText(/cardholder name/i), 'Test User');
+  await user.type(screen.getByLabelText(/^Expiry$/i), '1228');
+  await user.type(screen.getByLabelText(/^CVV$/i), '123');
+}
+
+async function setupCheckoutAddresses() {
+  vi.mocked(addressesApi.listAddresses).mockResolvedValue([
+    {
+      id: 'addr-1',
+      recipientName: 'A',
+      phone: '1',
+      addressLine1: '1 St',
+      addressLine2: null,
+      city: 'QC',
+      province: 'Cebu',
+      zipCode: '1100',
+      country: 'PH',
+      isDefault: true,
+    },
+  ]);
+}
+
 describe('CheckoutPage (F12)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -248,12 +273,13 @@ describe('CheckoutPage (F12)', () => {
     });
     renderCheckout();
     await screen.findByRole('button', { name: /place order/i });
+    await fillCreditCardPayment(user);
     await user.click(screen.getByRole('button', { name: /place order/i }));
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith(`/orders/${ORDER_ID}?placed=true`, { replace: false });
     });
     expect(checkoutApi.initiateCheckout).toHaveBeenCalledWith({ addressId: 'addr-1' });
-    expect(checkoutApi.payOrder).toHaveBeenCalledWith(ORDER_ID);
+    expect(checkoutApi.payOrder).toHaveBeenCalledWith(ORDER_ID, 'CREDIT_CARD');
   });
 
   it('buy-now mode shows only the line matching variantId in the URL', async () => {
@@ -419,6 +445,7 @@ describe('CheckoutPage (F12)', () => {
     });
     renderCheckout(`/checkout?mode=buynow&variantId=${VARIANT_EXPRESS}`);
     await screen.findByRole('button', { name: /place order/i });
+    await fillCreditCardPayment(user);
     await user.click(screen.getByRole('button', { name: /place order/i }));
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith(`/orders/${ORDER_ID}?placed=true`, { replace: false });
@@ -455,6 +482,7 @@ describe('CheckoutPage (F12)', () => {
     );
     renderCheckout();
     await screen.findByRole('button', { name: /place order/i });
+    await fillCreditCardPayment(user);
     await user.click(screen.getByRole('button', { name: /place order/i }));
     expect(
       await screen.findByText(/One or more items are no longer in stock/i),
@@ -463,5 +491,78 @@ describe('CheckoutPage (F12)', () => {
       expect.stringMatching(/\/orders\/.+\?placed=true/),
       expect.anything(),
     );
+  });
+});
+
+describe('CheckoutPage payment method (F14)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.status = 'authenticated';
+    cartMock.loaded = true;
+    cartMock.loading = false;
+    cartMock.items = [
+      {
+        id: 'line-1',
+        sizeVariantId: VARIANT_MAIN,
+        productId: 'p1',
+        productBrand: 'Nike',
+        productModel: 'Air Jordan 1',
+        productColorway: 'Chicago',
+        sizeLabel: '9',
+        quantity: 1,
+        unitPrice: 10500,
+        lineTotal: 10500,
+        availableStock: 3,
+        stillPurchasable: true,
+        primaryImageUrl: null,
+      },
+    ];
+    cartMock.totalItemCount = 1;
+    cartMock.totalPrice = 10500;
+    vi.mocked(checkoutApi.quoteShipping).mockResolvedValue({
+      subtotal: 10500,
+      shippingFee: 0,
+      total: 10500,
+      tier: 'FLAT_RATE',
+      city: 'Test City',
+    });
+  });
+
+  it('renders three payment method options', async () => {
+    await setupCheckoutAddresses();
+    renderCheckout();
+    expect(await screen.findByTestId('payment-method-selector')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Credit Card' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PayMaya' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'GCash' })).toBeInTheDocument();
+  });
+
+  it('selecting a method shows its form and sets aria-pressed', async () => {
+    const user = userEvent.setup();
+    await setupCheckoutAddresses();
+    renderCheckout();
+    await screen.findByTestId('payment-method-selector');
+    const paymayaButton = screen.getByRole('button', { name: 'PayMaya' });
+    await user.click(paymayaButton);
+    expect(paymayaButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText(/mobile number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^PIN$/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/card number/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps Place Order disabled until a method is selected and its form is valid', async () => {
+    const user = userEvent.setup();
+    await setupCheckoutAddresses();
+    renderCheckout();
+    const placeOrderButton = await screen.findByRole('button', { name: /place order/i });
+    expect(placeOrderButton).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Credit Card' }));
+    expect(placeOrderButton).toBeDisabled();
+
+    await fillCreditCardPayment(user);
+    await waitFor(() => {
+      expect(placeOrderButton).not.toBeDisabled();
+    });
   });
 });

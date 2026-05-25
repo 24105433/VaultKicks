@@ -30,7 +30,7 @@ export function initiateCheckout({ addressId, items }) {
   );
 }
 
-export function payOrder(orderId, paymentMethod = 'CREDIT_CARD') {
+export function payOrder(orderId, paymentMethod) {
   return api.post(`/checkout/${orderId}/pay`, { paymentMethod });
 }
 

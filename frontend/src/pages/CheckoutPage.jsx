@@ -6,6 +6,7 @@ import { listAddresses } from '../api/addresses.js';
 import { initiateCheckout, payOrder, quoteShipping } from '../api/checkout.js';
 import { getOrder } from '../api/orders.js';
 import { formatPeso } from '../utils/formatters.js';
+import PaymentMethodSelector from '../components/checkout/PaymentMethodSelector.jsx';
 
 /** Normalized province string; must match backend ShippingFeeCalculator Cebu check. */
 const CEBU_PROVINCE_NORMALIZED = 'cebu';
@@ -96,6 +97,8 @@ export default function CheckoutPage() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   /** null | 'unsupported_region' | string */
   const [quoteError, setQuoteError] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState(null);
+  const [paymentFormValid, setPaymentFormValid] = useState(false);
   const quoteRequestIdRef = useRef(0);
 
   const buyNowNotFound =
@@ -356,8 +359,8 @@ export default function CheckoutPage() {
     return e.message || 'Something went wrong. Please try again.';
   };
 
-  const runPayStep = async (orderId) => {
-    const pay = await payOrder(orderId);
+  const runPayStep = async (orderId, method) => {
+    const pay = await payOrder(orderId, method);
     if (pay.paymentStatus === 'FAILED') {
       setBanner({
         key: `pay-fail-${Date.now()}`,
@@ -387,7 +390,7 @@ export default function CheckoutPage() {
     if (activeOrderId) {
       setPlacing(true);
       try {
-        await runPayStep(activeOrderId);
+        await runPayStep(activeOrderId, paymentMethod);
       } catch (e) {
         const msg = mapApiErrorToBanner(e);
         if (msg) setBanner({ key: `err-${Date.now()}`, content: msg });
@@ -414,7 +417,7 @@ export default function CheckoutPage() {
       setActiveOrderId(init.orderId);
       setCheckoutTotal(Number(init.totalAmount));
       await loadCart();
-      await runPayStep(init.orderId);
+      await runPayStep(init.orderId, paymentMethod);
     } catch (e) {
       if (!newOrderId) {
         setActiveOrderId(null);
@@ -461,12 +464,14 @@ export default function CheckoutPage() {
     : !quoteLoading &&
       quoteError !== 'unsupported_region' &&
       orderPayTotal != null;
+  const paymentReady = paymentMethod != null && paymentFormValid;
   const canSubmit =
     !placing &&
     !cartLoading &&
     (hasAddresses || activeOrderId) &&
     (summaryLines.length > 0 || (activeOrderId && orderPayTotal != null)) &&
-    payReady;
+    payReady &&
+    paymentReady;
 
   return (
     <div className="max-w-2xl mx-auto py-4">
@@ -627,7 +632,14 @@ export default function CheckoutPage() {
 
       {(hasAddresses || activeOrderId) && (
         <>
-          {/* TODO F14 Step 3: replace hardcoded CREDIT_CARD default in checkout.js with selector value */}
+          <section className="bg-white border border-cream-border rounded-lg p-6 mb-6">
+            <h2 className="font-semibold text-lg mb-4 text-ink">Payment method</h2>
+            <PaymentMethodSelector
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              onValidityChange={setPaymentFormValid}
+            />
+          </section>
           <button
           type="button"
           onClick={handlePlaceOrder}

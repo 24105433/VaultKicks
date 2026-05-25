@@ -6,6 +6,7 @@ import { cancelOrder, getOrder } from '../api/orders.js';
 import { addCartItem } from '../api/cart.js';
 import { formatPeso } from '../utils/formatters.js';
 import OrderStatusPill from '../components/orders/OrderStatusPill.jsx';
+import PaymentStatusBadge, { getLatestPayment, PaymentMethodLine } from '../components/orders/PaymentStatusBadge.jsx';
 import ShippingProgress from '../components/orders/ShippingProgress.jsx';
 import Modal from '../components/Modal.jsx';
 
@@ -161,7 +162,7 @@ export default function OrderDetailPage() {
   );
   const reservationActive = order.status === 'PENDING_PAYMENT' && reservationExpiry > new Date();
 
-  const successfulPayment = order.payments?.find((p) => p.status === 'SUCCEEDED');
+  const displayPayment = getLatestPayment(order.payments);
   const failedPayment = order.payments?.find((p) => p.status === 'FAILED');
   const showPlacedBanner = placedFromQuery && !dismissedPlacedBanner && order?.status === 'PAID';
 
@@ -353,23 +354,27 @@ export default function OrderDetailPage() {
 
       <div className="bg-white border border-cream-border rounded-lg p-6 mb-6">
         <h2 className="font-semibold mb-3 text-ink">Payment</h2>
-        {successfulPayment ? (
+        {displayPayment ? (
           <>
-            <p className="text-sm text-ink font-medium mb-1">Payment status: SUCCEEDED</p>
-            <p className="text-sm text-ink">
-              Mock transaction:{' '}
-              <span className="font-mono text-xs text-ink-soft">
-                {successfulPayment.mockTransactionId}
-              </span>
-            </p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm text-ink-soft">Payment status:</span>
+              <PaymentStatusBadge status={displayPayment.status} />
+            </div>
+            <PaymentMethodLine paymentMethod={displayPayment.paymentMethod} />
+            {displayPayment.mockTransactionId && (
+              <p className="text-sm text-ink mt-2">
+                Mock transaction:{' '}
+                <span className="font-mono text-xs text-ink-soft">
+                  {displayPayment.mockTransactionId}
+                </span>
+              </p>
+            )}
             {order.paidAt && (
               <p className="text-xs text-ink-soft mt-1">
                 Paid {new Date(order.paidAt).toLocaleString()}
               </p>
             )}
           </>
-        ) : failedPayment ? (
-          <p className="text-sm text-ink-soft">No successful payment.</p>
         ) : (
           <p className="text-sm text-ink-soft">No payment attempted yet.</p>
         )}
